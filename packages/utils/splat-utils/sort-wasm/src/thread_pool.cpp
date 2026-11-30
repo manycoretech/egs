@@ -27,7 +27,7 @@ ThreadPool& default_pool() {
 ThreadPool::ThreadPool(std::size_t thread_count) : state_(std::make_unique<State>()) {
     this->state_->workers.reserve(thread_count);
     for (std::size_t i = 0; i < thread_count; ++i) {
-        this->state_->workers.emplace_back(worker_loop, this->state_.get());
+        this->state_->workers.emplace_back(ThreadPool::worker_loop, this->state_.get());
     }
 }
 

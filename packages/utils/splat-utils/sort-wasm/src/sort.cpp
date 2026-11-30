@@ -4,16 +4,23 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
 #include <emmintrin.h>
 #include <functional>
 #include <future>
+#include <new>
 #include <numeric>
 #include <smmintrin.h>
 #include <vector>
 
-namespace splat_sort {
+namespace {
+
+using splat_sort::CenterTile;
+using splat_sort::default_pool;
+using splat_sort::project_tiles;
+using splat_sort::SortView;
+using splat_sort::tile_count;
+using splat_sort::TILE_SIZE;
 
 constexpr uint32_t KEY_SHIFT = 8;
 constexpr uint32_t BUCKET_COUNT = 1u << (31 - KEY_SHIFT);
@@ -279,10 +286,6 @@ uint32_t sort_partitions(uint32_t count, const float* sorting, uint32_t* keys, u
     return active;
 }
 
-} // namespace splat_sort
-
-using namespace splat_sort;
-
 struct alignas(16) SortRegion {
     float* sorting;
     uint32_t* keys;
@@ -290,30 +293,37 @@ struct alignas(16) SortRegion {
     CenterTile* tiles;
     uint32_t* codes;
     uint32_t capacity;
+
+    static void* operator new(size_t header_bytes, uint64_t buffer_bytes, const std::nothrow_t& nothrow) noexcept {
+        if (buffer_bytes > SIZE_MAX - header_bytes) {
+            return nullptr;
+        }
+        const size_t bytes = header_bytes + static_cast<size_t>(buffer_bytes);
+        return ::operator new(bytes, std::align_val_t { alignof(SortRegion) }, nothrow);
+    }
+
+    static void operator delete(void* ptr) noexcept { ::operator delete(ptr, std::align_val_t { alignof(SortRegion) }); }
+    static void operator delete(void* ptr, uint64_t, const std::nothrow_t&) noexcept { SortRegion::operator delete(ptr); }
 };
 
-static SortRegion* allocate_region(uint64_t bytes) {
-    if (bytes > SIZE_MAX) {
-        return nullptr;
-    }
-    return static_cast<SortRegion*>(std::aligned_alloc(16, static_cast<size_t>(bytes)));
-}
+} // namespace
 
 extern "C" {
 
 void init_sort(uint32_t helpers) {
-    configure_default_pool(std::min(helpers, MAX_SORT_THREADS - 1));
+    splat_sort::configure_default_pool(std::min(helpers, MAX_SORT_THREADS - 1));
     default_pool();
 }
 
 SortRegion* alloc_sort(uint32_t capacity) {
     const uint64_t padded = (static_cast<uint64_t>(capacity) + 3) & ~uint64_t(3);
-    const uint64_t base_bytes = sizeof(SortRegion) + padded * (4 * sizeof(float) + 2 * sizeof(uint32_t));
+    const uint64_t buffer_bytes = padded * (4 * sizeof(float) + 2 * sizeof(uint32_t));
     const size_t tiles = tile_count(capacity);
-    auto* region = allocate_region(base_bytes + tiles * sizeof(CenterTile) + padded * sizeof(uint32_t));
+    const uint64_t cache_bytes = tiles * sizeof(CenterTile) + padded * sizeof(uint32_t);
+    auto* region = new (buffer_bytes + cache_bytes, std::nothrow) SortRegion;
     const bool cached = region != nullptr;
     if (!region) {
-        region = allocate_region(base_bytes);
+        region = new (buffer_bytes, std::nothrow) SortRegion;
     }
     if (!region) {
         return nullptr;
@@ -330,6 +340,8 @@ SortRegion* alloc_sort(uint32_t capacity) {
     }
     return region;
 }
+
+void free_sort(SortRegion* region) { delete region; }
 
 float* sorting_buffer(SortRegion* region) { return region->sorting; }
 uint32_t* ordering_buffer(SortRegion* region) { return region->ordering; }

@@ -84,8 +84,8 @@ struct CenterTile {
     bool prepare(const float* sorting, uint32_t size) {
         uint32_t difference = 0;
         for (uint32_t axis = 0; axis < 3; ++axis) {
-            base[axis] = std::bit_cast<uint32_t>(sorting[axis]) - ((1u << (AXIS_BITS - 1)) << LOW_BITS);
-            difference |= std::bit_cast<uint32_t>(sorting[(size - 1) * 4 + axis]) - base[axis];
+            this->base[axis] = std::bit_cast<uint32_t>(sorting[axis]) - ((1u << (AXIS_BITS - 1)) << LOW_BITS);
+            difference |= std::bit_cast<uint32_t>(sorting[(size - 1) * 4 + axis]) - this->base[axis];
         }
         return !(difference & ~DELTA_MASK);
     }
@@ -123,9 +123,9 @@ struct TileCoordinates {
           base_z(_mm_set1_epi32(tile.base[2])) {}
 
     __m128i encode(const CenterBatch& points, __m128i& used_bits) const {
-        const auto x = _mm_sub_epi32(_mm_castps_si128(points.x), base_x);
-        const auto y = _mm_sub_epi32(_mm_castps_si128(points.y), base_y);
-        const auto z = _mm_sub_epi32(_mm_castps_si128(points.z), base_z);
+        const auto x = _mm_sub_epi32(_mm_castps_si128(points.x), this->base_x);
+        const auto y = _mm_sub_epi32(_mm_castps_si128(points.y), this->base_y);
+        const auto z = _mm_sub_epi32(_mm_castps_si128(points.z), this->base_z);
         used_bits = _mm_or_si128(used_bits, _mm_or_si128(x, _mm_or_si128(y, z)));
         const auto xy = _mm_or_si128(_mm_srli_epi32(x, LOW_BITS), _mm_srli_epi32(y, LOW_BITS - AXIS_BITS));
         const auto enabled = _mm_and_si128(_mm_castps_si128(points.enabled), _mm_set1_epi32(INT32_MIN));
@@ -137,8 +137,8 @@ struct TileCoordinates {
         const auto x = _mm_and_si128(_mm_slli_epi32(codes, LOW_BITS), mask);
         const auto y = _mm_and_si128(_mm_slli_epi32(codes, LOW_BITS - AXIS_BITS), mask);
         const auto z = _mm_and_si128(_mm_srli_epi32(codes, 2 * AXIS_BITS - LOW_BITS), mask);
-        return { _mm_castsi128_ps(_mm_add_epi32(base_x, x)), _mm_castsi128_ps(_mm_add_epi32(base_y, y)),
-            _mm_castsi128_ps(_mm_add_epi32(base_z, z)), _mm_castsi128_ps(_mm_srai_epi32(codes, 31)) };
+        return { _mm_castsi128_ps(_mm_add_epi32(this->base_x, x)), _mm_castsi128_ps(_mm_add_epi32(this->base_y, y)),
+            _mm_castsi128_ps(_mm_add_epi32(this->base_z, z)), _mm_castsi128_ps(_mm_srai_epi32(codes, 31)) };
     }
 };
 

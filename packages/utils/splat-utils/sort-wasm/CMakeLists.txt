@@ -29,7 +29,7 @@ set_target_properties(sorter PROPERTIES
 set(sort_types "$<TARGET_FILE_DIR:sorter>/sort.d.ts")
 target_link_options(sorter PRIVATE
     -pthread -msimd128 -mbulk-memory --no-entry
-    -sEXPORTED_FUNCTIONS=_init_sort,_alloc_sort,_sorting_buffer,_ordering_buffer,_invalidate_sorting,_sort_splats,_free
+    -sEXPORTED_FUNCTIONS=_init_sort,_alloc_sort,_free_sort,_sorting_buffer,_ordering_buffer,_invalidate_sorting,_sort_splats
     -sEXPORTED_RUNTIME_METHODS=HEAPU8,startSortWorkers
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sSINGLE_FILE=1 -sENVIRONMENT=web,worker
     -sINCOMING_MODULE_JS_API=mainScriptUrlOrBlob -sFILESYSTEM=0 -sSUPPORT_LONGJMP=0 -sALLOW_MEMORY_GROWTH=1 --closure=1

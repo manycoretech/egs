@@ -75,7 +75,7 @@ function sortTransferred(params: IMessage[TaskType.Sort]['send']) {
     }
     const module = wasm!;
     if (count > transferCapacity) {
-        module._free(transferRegion);
+        module._free_sort(transferRegion);
         transferRegion = module._alloc_sort(count);
         transferCapacity = transferRegion ? count : 0;
         if (!transferRegion) {
@@ -98,5 +98,5 @@ function sortRegion(params: IMessage[TaskType.Sort]['send'], region: number, use
 }
 
 export function release(region: number) {
-    wasm!._free(region);
+    wasm!._free_sort(region);
 }
