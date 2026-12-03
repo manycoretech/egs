@@ -48,7 +48,7 @@ export class MeshPhongMaterial<T extends Texture2D | TextureV2 = Texture2D>
      */
     static DefaultSceneClipEnabled: boolean = true;
 
-    readonly isSupportDeferred: true = true;
+    readonly isSupportDeferred = true as const;
 
     static constructMaterialFromGBufferForLight(): string {
         return `
