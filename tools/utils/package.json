@@ -5,7 +5,7 @@
   "dependencies": {
     "@microsoft/api-extractor": "^7.60.2",
     "chalk": "^6.0.1",
-    "glob": "^15.0.0",
+    "glob": "^15.0.3",
     "typescript": "catalog:"
   }
 }

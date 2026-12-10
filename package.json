@@ -11,16 +11,16 @@
   "type": "module",
   "author": "egs",
   "license": "MIT",
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.28.0",
   "description": "the wrapper repo which contains the egs-main repo and egs-website together to help test and develop",
   "devDependencies": {
     "@internal/cli": "workspace:*",
     "@internal/utils": "workspace:*",
     "@types/node": "^22.20.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "lint-staged": "^17.7.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "typescript": "catalog:"
   },
   "scripts": {
