@@ -11,6 +11,10 @@ const matrix42 = new Matrix4();
 const matrix4 = new Matrix4();
 export class DiskAreaLight extends AreaLight {
     isDiskAreaLight = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'DiskAreaLight';
     @lightProperty()
     width: number;
     @lightProperty()

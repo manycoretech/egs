@@ -23,6 +23,13 @@ const tempVec3 = new Vector3();
  * The usage of InstancedMesh will help you to reduce the number of draw calls and thus improve the overall rendering performance in your application.
  */
 export class InstanceMesh extends Mesh<Material, InstancedBufferGeometry> {
+    /**
+     * The type of this Object3D.
+     */
+    type = 'InstanceMesh';
+    /**
+     * The name of instance's class.
+     */
     className() {
         return 'InstanceMesh';
     }

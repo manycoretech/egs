@@ -32,6 +32,16 @@ export abstract class Splat extends Object3D {
 
     readonly isSplat: boolean = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'Splat';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'Splat';
+    }
+    /**
      * @internal
      */
     version: number = 0;

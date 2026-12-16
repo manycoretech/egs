@@ -45,6 +45,10 @@ export class DirectionalLight extends Light {
      * This value should not be changed by user.
      */
     isDirectionalLight = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'DirectionalLight';
     private vector3 = new Vector3();
     private uniforms = {
         direction: new Vector3(),

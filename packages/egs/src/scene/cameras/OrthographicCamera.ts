@@ -16,6 +16,10 @@ export class OrthographicCamera extends Camera3D {
      */
     isOrthographicCamera = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'OrthographicCamera';
+    /**
      * The name of instance's class.
      */
     className() {

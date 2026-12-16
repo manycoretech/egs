@@ -40,6 +40,10 @@ export class PointLight<T extends TextureV2 | Texture2D = Texture2D> extends Lig
      * This value should not be changed by user.
      */
     isPointLight = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'PointLight';
     private uniforms = {
         position: new Vector3(),
         worldPosition: new Vector3(),

@@ -26,6 +26,16 @@ export type SogSplatMeta = {
 
 export class SogSplat extends Splat {
     readonly PackType: string;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'SogSplat';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'SogSplat';
+    }
 
     /**
      * @internal

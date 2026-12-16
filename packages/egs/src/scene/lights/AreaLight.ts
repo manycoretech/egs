@@ -22,6 +22,10 @@ const createLUT2 = singleton(() =>
 );
 
 export class AreaLight extends Light {
+    /**
+     * The type of this Object3D.
+     */
+    type = 'AreaLight';
     constructor(color: number | string, intensity: number) {
         super(color, intensity);
         initLtc();

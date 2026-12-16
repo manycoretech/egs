@@ -18,6 +18,10 @@ export class PerspectiveCamera extends Camera3D {
      * This value should not be changed by user.
      */
     readonly isPerspectiveCamera = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'PerspectiveCamera';
     @cameraState()
     private _isTwoPointPerspectiveViewEnabled = false;
     /**

@@ -10,13 +10,25 @@ import { MeshBasicMaterial } from '../../elements/materials/mesh/MeshBasicMateri
 import { Matrix4 } from '../../math/Matrix4.js';
 import { cone } from '../../elements/geometries/builder/Index.js';
 import { transform } from '../../elements/geometries/operators/Index.js';
+import type { Deserializer } from '../../utils/Serialization.js';
 
 /**
  * Draw a arrow with a head and a line.
  */
 export class ArrowHelper extends CombinedObjectGroup {
+    /**
+     * The type of this Object3D.
+     */
+    type = 'ArrowHelper';
     line: Line<LineBasicMaterial>;
     cone: Mesh<MeshBasicMaterial>;
+
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'ArrowHelper';
+    }
 
     /**
      * @param {Vector3} dir this vector representing the world space direction of arrow. Default is Vector3(0, 0, 1).
@@ -130,6 +142,22 @@ export class ArrowHelper extends CombinedObjectGroup {
 
     clone() {
         return new ArrowHelper().copy(this);
+    }
+
+    /**
+     * @internal
+     */
+    deserialize(ctx: Deserializer) {
+        this.removeAllChildren();
+        super.deserialize(ctx);
+        const line = this.children.find((child): child is Line<LineBasicMaterial> => child instanceof Line);
+        const cone = this.children.find((child): child is Mesh<MeshBasicMaterial> => child instanceof Mesh);
+        if (line) {
+            this.line = line;
+        }
+        if (cone) {
+            this.cone = cone;
+        }
     }
 
     destroyCombined() {

@@ -17,6 +17,10 @@ export class LineSegments<M extends Material = Material> extends Drawable<M, Buf
      */
     isLineSegments = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'LineSegments';
+    /**
      * Decisive attribute to draw this object as separate line.
      */
     drawMode = DrawMode.Lines;

@@ -191,6 +191,16 @@ export class Drawable<
      */
     isDrawable = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'Drawable';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'Drawable';
+    }
+    /**
      * Mark the material reference changed.
      * @defaultValue `true`
      */

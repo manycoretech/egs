@@ -26,6 +26,10 @@ export class Line<M extends Material = Material> extends Drawable<M, BufferGeome
      */
     isLine = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'Line';
+    /**
      * Decisive attribute to draw this object as continuous line.
      */
     drawMode = DrawMode.LineStrip;

@@ -16,6 +16,10 @@ const matrix4 = new Matrix4();
  */
 export class RectAreaLight extends AreaLight {
     isRectAreaLight = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'RectAreaLight';
     @lightProperty()
     width: number;
     @lightProperty()

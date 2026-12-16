@@ -10,6 +10,17 @@ import { LineBasicMaterial } from '../../elements/materials/mesh/LineMaterial.js
  */
 export class AxisHelper extends LineSegments<LineBasicMaterial> {
     /**
+     * The type of this Object3D.
+     */
+    type = 'AxisHelper';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'AxisHelper';
+    }
+
+    /**
      * Initialize this object.
      * @param size (optional) size of the lines representing the axes. Default is 1.
      */

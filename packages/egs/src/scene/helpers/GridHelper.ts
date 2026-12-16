@@ -8,6 +8,17 @@ import { LineBasicMaterial } from '../../elements/materials/mesh/LineMaterial.js
  */
 export class GridHelper extends LineSegments<LineBasicMaterial> {
     /**
+     * The type of this Object3D.
+     */
+    type = 'GridHelper';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'GridHelper';
+    }
+
+    /**
      * @param size length of side. Default is 10.
      * @param divisions the number of division of one side. Default is 10.
      * @param color1 the color of coordinate system. Default is 0x444444.

@@ -4,6 +4,16 @@ import type { SourceTexture } from '../../elements/textures/SourceTexture.js';
 
 export class CompressedSplat extends Splat {
     readonly PackType = 'compressed';
+    /**
+     * The type of this Object3D.
+     */
+    type = 'CompressedSplat';
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'CompressedSplat';
+    }
 
     /**
      * @internal

@@ -13,6 +13,10 @@ export class AmbientLight extends Light {
      */
     isAmbientLight = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'AmbientLight';
+    /**
      * This attribute calculate the final color by {@link intensity | intensity } and {@link color | color }
      */
     uniformColor = new Color();

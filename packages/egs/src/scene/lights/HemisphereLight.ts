@@ -14,6 +14,10 @@ export class HemisphereLight extends Light {
      */
     isHemisphereLight = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'HemisphereLight';
+    /**
      * The light's ground color, as passed in the constructor. Default is a new Color set to white (0xffffff).
      */
     groundColor: Color;

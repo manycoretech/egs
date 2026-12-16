@@ -22,6 +22,12 @@ const tempBox = new Box3();
  */
 export class SkinnedMesh<M extends Material = Material, T extends SourceTexture | Texture2D = Texture2D> extends Mesh {
     readonly isSkinnedMesh: boolean = true;
+    /**
+     * The name of instance's class.
+     */
+    className() {
+        return 'SkinnedMesh';
+    }
 
     boneMatricesTexture: Nullable<T> = null;
     boneMatricesBuffer: Nullable<Float32Array> = null;

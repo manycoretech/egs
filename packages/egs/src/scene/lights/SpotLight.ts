@@ -98,6 +98,10 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
      * This value should not be changed by user.
      */
     isSpotLight = true;
+    /**
+     * The type of this Object3D.
+     */
+    type = 'SpotLight';
     defaultDirection = new Vector3(0, 0, 1);
     direction = new Vector3();
     private uniforms = {

@@ -82,6 +82,10 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
      */
     isObject3D = true;
     /**
+     * The type of this Object3D.
+     */
+    type: string = 'Object3D';
+    /**
      * The name of instance's class.
      */
     className() {

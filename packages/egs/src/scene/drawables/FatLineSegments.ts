@@ -32,6 +32,10 @@ export class FatLineSegments extends Drawable<FatLineMaterial, FatLineBufferGeom
     isFatLineSegments = true;
     __isFatLineSegments = true;
     /**
+     * The type of this Object3D.
+     */
+    type = 'FatLineSegments';
+    /**
      * The name of instance's class.
      */
     className() {
