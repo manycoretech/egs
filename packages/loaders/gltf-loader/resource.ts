@@ -1,15 +1,16 @@
 import {
-    type Texture,
-    type Texture2D,
     SamplerFilter,
     SamplerWrap,
     type Material,
+    type Texture,
     Side,
     MeshPhongMaterial,
     Color,
     BufferAttribute,
     BufferGeometry,
     EnvMapIBLShaderComponent,
+    type Texture2D,
+    type SourceTexture,
 } from '@qunhe/egs';
 import {
     type IMaterial,
@@ -25,7 +26,13 @@ import {
     ALPHA_MODES,
 } from './type.js';
 import { MaterialsUnlitExtension, TextureTransformExtension } from './extensions/index.js';
-import { DEFAULT_MATERIAL, WEBGL_COMPONENT_TYPES, ACCESSOR_TYPE_SIZES, EMPTY_TEXTURE, ATTRIBUTE_MAP } from './const.js';
+import {
+    DEFAULT_MATERIAL,
+    WEBGL_COMPONENT_TYPES,
+    ACCESSOR_TYPE_SIZES,
+    getEmptyTexture,
+    ATTRIBUTE_MAP,
+} from './const.js';
 import type { TransformExtensionData } from './extensions/texture_transform_extension.js';
 
 interface ResourceManagerConfig {
@@ -129,11 +136,11 @@ export class ResourceManager {
         }
 
         if (!result) {
-            result = Promise.resolve(EMPTY_TEXTURE); // not singleton ?
+            result = Promise.resolve(getEmptyTexture());
         }
 
         result = result.then(texture => {
-            if (textureMeta.name) {
+            if (textureMeta?.name) {
                 texture.name = textureMeta.name;
             }
 
@@ -143,7 +150,7 @@ export class ResourceManager {
                 minFilter: SamplerFilter.LinearMipmapLinear,
                 magFilter: SamplerFilter.Linear,
             };
-            if (textureMeta.sampler !== undefined) {
+            if (textureMeta?.sampler !== undefined) {
                 const sampleMeta = this.samplers[textureMeta.sampler];
                 if (sampleMeta) {
                     if (sampleMeta.wrapS !== undefined) {
@@ -187,7 +194,9 @@ export class ResourceManager {
 
         const meta = this.materials[index];
         if (!meta) {
-            result = Promise.resolve(DEFAULT_MATERIAL);
+            const fallback = Promise.resolve(DEFAULT_MATERIAL);
+            this.materialMap.set(index, fallback);
+            return fallback;
         }
 
         if (!result) {
@@ -200,7 +209,7 @@ export class ResourceManager {
 
         if (!result) {
             // Specification: https://github.com/KhronosGroup/glTF/tree/master/specification/2.0#metallic-roughness-material
-            const material = new MeshPhongMaterial();
+            const material = new MeshPhongMaterial<Texture2D | SourceTexture>();
             const { baseColorFactor, baseColorTexture, metallicFactor = 1 } = meta.pbrMetallicRoughness || {};
             if (baseColorFactor !== undefined) {
                 material.setValues({
@@ -210,14 +219,14 @@ export class ResourceManager {
                 });
             }
             if (metallicFactor === 1) {
-                const env = new EnvMapIBLShaderComponent();
+                const env = new EnvMapIBLShaderComponent<SourceTexture>();
                 material.addComponent(env);
             }
             result = Promise.resolve(material);
             if (baseColorTexture !== undefined) {
                 result = Promise.all([Promise.resolve(material), this.getTexture(baseColorTexture.index)]).then(
                     ([material, texture]) => {
-                        material.setValues({ texture: texture as Texture2D });
+                        material.setValues({ texture: texture as Texture2D | SourceTexture });
                         return material;
                     },
                 );

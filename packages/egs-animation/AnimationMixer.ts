@@ -1,4 +1,12 @@
-import { EventDispatcher, Matrix3, type MeshPhongMaterial, type Object3D, type ReadonlyMatrix3 } from '@qunhe/egs';
+import {
+    type __INTERNAL__,
+    EventDispatcher,
+    Matrix3,
+    type Texture2D,
+    type MeshPhongMaterial,
+    type Object3D,
+    type ReadonlyMatrix3,
+} from '@qunhe/egs';
 import { AnimationAction } from './AnimationAction.js';
 import type { AnimationClip } from './type.js';
 import type { PropertyMixer } from './PropertyMixer.js';
@@ -10,7 +18,7 @@ export class AnimationMixer extends EventDispatcher {
     private root: Object3D;
     private actions: AnimationAction[] = [];
     private propertyMixerMap = new Map<string, PropertyMixer>();
-    private materialSet = new Set<MeshPhongMaterial>();
+    private materialSet = new Set<MeshPhongMaterial<Texture2D | __INTERNAL__.TextureV2>>();
     private accuIndex = 0;
     private useCache = true;
 

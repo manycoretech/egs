@@ -115,7 +115,7 @@ export class SkinnedMesh<M extends Material = Material, T extends SourceTexture 
         if (texture instanceof Texture2D) {
             this.boneMatricesBuffer = (texture as Texture2D).source.main.source as Float32Array;
         } else if (TypeAssert.isSourceTexture(texture)) {
-            this.boneMatricesBuffer = texture.getLevelLayerSource(0, 0) as Float32Array;
+            this.boneMatricesBuffer = texture.getLevelLayerSource(0) as Float32Array;
         }
 
         this.getMaterials().forEach(m => {

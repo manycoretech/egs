@@ -28,6 +28,8 @@ import type { Shadow } from '../../../scene/shadows/Shadow.js';
 import { Capabilities } from '../../Capabilities.js';
 import { TypeAssert } from '../../../scene/tools/TypeAssert.js';
 import type { Layers } from '../../../scene/tools/Layers.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
 
 // receive the light, to use inner light system, one shading stage should provide given interface
 export interface LightMaterialComponent {
@@ -56,7 +58,7 @@ export class LightShaderComponent extends SharedShaderComponent {
         return 'LightShaderComponent';
     }
 
-    pointLights: PointLight[] = [];
+    pointLights: PointLight<Texture2D | TextureV2>[] = [];
     pointShadowLength = 0;
     get hasPointShadow() {
         return this.pointShadowLength > 0;
@@ -66,7 +68,7 @@ export class LightShaderComponent extends SharedShaderComponent {
         return this.pointLights[n];
     }
 
-    spotLights: SpotLight[] = [];
+    spotLights: SpotLight<Texture2D | TextureV2>[] = [];
     spotShadowLength = 0;
     get hasSpotShadow() {
         return this.spotShadowLength > 0;
@@ -162,13 +164,13 @@ ds ${this.directionalShadowLength} ss ${this.spotShadowLength} ps ${this.pointSh
                 return;
             }
             // Select the nearest point light.
-            if (TypeAssert.isPointLight(l)) {
+            if (TypeAssert.isPointLight<Texture2D | TextureV2>(l)) {
                 const length = tempPointVec.setFromMatrixPosition(drawable.matrixWorld).sub(l.position).length();
                 if (length < pointLightMax) {
                     this.pointLights[0] = l;
                     pointLightMax = length;
                 }
-            } else if (TypeAssert.isSpotLight(l)) {
+            } else if (TypeAssert.isSpotLight<Texture2D | TextureV2>(l)) {
                 // Select the first 4 spotlights that are less than the 60 degree threshold.
                 if (!l.isDrawableOutsideLightVolume(drawable) && this.spotLights.length < 4) {
                     this.spotLights.push(l);
@@ -197,10 +199,10 @@ ds ${this.directionalShadowLength} ss ${this.spotShadowLength} ps ${this.pointSh
             if (this.activeLayers && !this.activeLayers.test(l.netLayer)) {
                 return;
             }
-            if (TypeAssert.isPointLight(l)) {
+            if (TypeAssert.isPointLight<Texture2D | TextureV2>(l)) {
                 this.enabled_light++;
                 this.pointLights.push(l);
-            } else if (TypeAssert.isSpotLight(l)) {
+            } else if (TypeAssert.isSpotLight<Texture2D | TextureV2>(l)) {
                 this.enabled_light++;
                 this.spotLights.push(l);
             } else if (TypeAssert.isDirectionalLight(l)) {

@@ -1,4 +1,4 @@
-import { MeshBasicMaterial, Color, type Texture2D } from '@qunhe/egs';
+import { MeshBasicMaterial, Color, type SourceTexture, type Texture2D } from '@qunhe/egs';
 import type { IMaterial } from '../type.js';
 import type { ResourceManager } from '../resource.js';
 
@@ -11,7 +11,7 @@ export class MaterialsUnlitExtension {
     static readonly EXTENSION_NAME = 'KHR_materials_unlit';
 
     async create(meta: IMaterial, resourceManager: ResourceManager) {
-        const material = new MeshBasicMaterial();
+        const material = new MeshBasicMaterial<Texture2D | SourceTexture>();
 
         const metallicRoughness = meta.pbrMetallicRoughness;
         if (metallicRoughness) {
@@ -25,7 +25,7 @@ export class MaterialsUnlitExtension {
             }
             if (baseColorTexture !== undefined) {
                 const texture = await resourceManager.getTexture(baseColorTexture.index);
-                material.setValues({ texture: texture as Texture2D });
+                material.setValues({ texture: texture as Texture2D | SourceTexture });
             }
         }
         return material;

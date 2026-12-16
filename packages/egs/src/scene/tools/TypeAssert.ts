@@ -270,9 +270,6 @@ export class TypeAssert {
         return !!value.isLegacySourceTexture;
     }
 
-    /**
-     * @internal
-     */
     static isSourceTexture(value: any): value is SourceTexture {
         return !!value.isSourceTexture;
     }

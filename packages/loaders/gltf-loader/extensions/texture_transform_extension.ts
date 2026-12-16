@@ -1,4 +1,4 @@
-import { type Material, TypeAssert, Matrix3 } from '@qunhe/egs';
+import { type Material, type SourceTexture, type Texture2D, TypeAssert, Matrix3 } from '@qunhe/egs';
 
 export interface TransformExtensionData {
     offset?: [number, number];
@@ -16,7 +16,10 @@ export class TextureTransformExtension {
     static readonly EXTENSION_NAME = 'KHR_texture_transform';
 
     update(material: Material, transform: TransformExtensionData) {
-        if (!TypeAssert.isMeshBasicMaterial(material) && !TypeAssert.isMeshPhongMaterial(material)) {
+        if (
+            !TypeAssert.isMeshBasicMaterial<Texture2D | SourceTexture>(material) &&
+            !TypeAssert.isMeshPhongMaterial<Texture2D | SourceTexture>(material)
+        ) {
             console.warn(
                 'EGS.GLTFLoader: TextureTransformExtension is only supported for MeshBasicMaterial and MeshPhongMaterial.',
             );

@@ -9,6 +9,9 @@ import {
     SkinnedMesh,
     TypeAssert,
     type BufferAttribute,
+    type Material,
+    type SourceTexture,
+    type Texture2D,
 } from '@qunhe/egs';
 import type { ResourceManager } from './resource.js';
 import {
@@ -27,7 +30,7 @@ import { DEFAULT_MATERIAL, INTERPOLATION } from './const.js';
 import { normalizedAttributeBuffer } from './utils.js';
 import { AnimationPointerExtension } from './extensions/index.js';
 
-export interface ParseCtx {
+export interface ParseCtx<T extends SourceTexture | Texture2D = Texture2D> {
     scenes: IScene[];
     nodes: INode[];
     meshes: IMesh[];
@@ -37,7 +40,7 @@ export interface ParseCtx {
     resource: ResourceManager;
     extensions: Record<string, any>;
     skinnedMeshFlags: Record<number, boolean>;
-    skeletons: Map<ISkeleton, SkinnedMesh[]>;
+    skeletons: Map<ISkeleton, SkinnedMesh<Material, T>[]>;
 
     nodeMap: Map<number, Promise<Object3D>>;
     meshMap: Map<number, Promise<Object3D>>;
@@ -47,7 +50,7 @@ export interface ParseCtx {
     boneSet: Set<Object3D>;
 }
 
-export async function parseScene(meta: IScene, ctx: ParseCtx) {
+export async function parseScene<T extends SourceTexture | Texture2D = Texture2D>(meta: IScene, ctx: ParseCtx<T>) {
     const scene = new Group();
     if (!meta) {
         console.warn('EGS.GLTFLoader: Scene not found.');
@@ -64,7 +67,10 @@ export async function parseScene(meta: IScene, ctx: ParseCtx) {
     return scene;
 }
 
-async function parseNode(index: number, ctx: ParseCtx): Promise<Object3D> {
+async function parseNode<T extends SourceTexture | Texture2D = Texture2D>(
+    index: number,
+    ctx: ParseCtx<T>,
+): Promise<Object3D> {
     const { nodes, nodeMap, skeletons } = ctx;
 
     let result = nodeMap.get(index);
@@ -110,7 +116,7 @@ async function parseNode(index: number, ctx: ParseCtx): Promise<Object3D> {
         }
 
         if (skeleton) {
-            if (TypeAssert.isSkinnedMesh(node)) {
+            if (TypeAssert.isSkinnedMesh<Material, T>(node)) {
                 const skinnedMeshes = skeletons.get(skeleton);
                 if (skinnedMeshes !== undefined) {
                     skinnedMeshes.push(node);
@@ -121,7 +127,7 @@ async function parseNode(index: number, ctx: ParseCtx): Promise<Object3D> {
             } else if (node.children.length > 0) {
                 const skinnedMeshes = skeletons.get(skeleton) ?? [];
                 node.children.forEach(child => {
-                    if (TypeAssert.isSkinnedMesh(child)) {
+                    if (TypeAssert.isSkinnedMesh<Material, T>(child)) {
                         skinnedMeshes.push(child);
                     }
                 });
@@ -141,7 +147,10 @@ async function parseNode(index: number, ctx: ParseCtx): Promise<Object3D> {
     return result;
 }
 
-function parseMesh(index: number, ctx: ParseCtx): Promise<Object3D> {
+function parseMesh<T extends SourceTexture | Texture2D = Texture2D>(
+    index: number,
+    ctx: ParseCtx<T>,
+): Promise<Object3D> {
     const { meshes, meshMap, skinnedMeshFlags, resource, componentMap } = ctx;
     // TODO: As one mesh in gltf can be shared by different nodes, it should not cached as Object3D directly.
     // let result = meshMap.get(index);
@@ -170,7 +179,7 @@ function parseMesh(index: number, ctx: ParseCtx): Promise<Object3D> {
             let mesh: Object3D;
             if (mode === PrimitiveMode.TRIANGLES) {
                 if (isSkinnedMesh) {
-                    const skinnedMesh = new SkinnedMesh(geometry, material);
+                    const skinnedMesh = new SkinnedMesh<Material, T>(geometry, material);
                     mesh = skinnedMesh;
                 } else {
                     mesh = new Mesh(geometry, material);
@@ -210,7 +219,10 @@ function parseMesh(index: number, ctx: ParseCtx): Promise<Object3D> {
     return result;
 }
 
-function parseSkin(index: number, ctx: ParseCtx): Promise<ISkeleton> {
+function parseSkin<T extends SourceTexture | Texture2D = Texture2D>(
+    index: number,
+    ctx: ParseCtx<T>,
+): Promise<ISkeleton> {
     const { skins, skinMap, resource, boneSet } = ctx;
 
     let result = skinMap.get(index);
@@ -249,7 +261,10 @@ function parseSkin(index: number, ctx: ParseCtx): Promise<ISkeleton> {
 }
 
 let animationCounts: number = 0;
-export async function parseAnimation(meta: IAnimation, ctx: ParseCtx): Promise<Animation> {
+export async function parseAnimation<T extends SourceTexture | Texture2D = Texture2D>(
+    meta: IAnimation,
+    ctx: ParseCtx<T>,
+): Promise<Animation> {
     const { resource, nodes, source, extensions } = ctx;
     const animationPointerExtension = extensions[AnimationPointerExtension.EXTENSION_NAME] as
         | AnimationPointerExtension

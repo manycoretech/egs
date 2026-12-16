@@ -58,6 +58,8 @@ import type { RenderTargetNode } from '../../rendergraph/nodes/RenderTargetNode.
 import { RendererBackend } from '../../renderer/IRenderer.js';
 import { PipelineContentBridge } from '../PipelineAPI.impl.js';
 import type { Camera3D } from '../../scene/cameras/Camera3D.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 import { Vector3, type ReadonlyVector3 } from '../../math/Vector3.js';
 import { TypeAssert } from '../../scene/tools/TypeAssert.js';
 import { logger } from '../../utils/Logger.js';
@@ -380,7 +382,7 @@ export class DeferredPlugin extends PipelinePlugin {
                             scene.scene,
                             lights.spotLights,
                             this.deferredSpotLightMaterial,
-                            (l: SpotLight) => {
+                            (l: SpotLight<Texture2D | TextureV2>) => {
                                 l.viewMatrix.copy(matrixWorldInverse);
                                 l.invViewMatrix.copy(matrixViewInverse);
                                 if (
@@ -402,7 +404,7 @@ export class DeferredPlugin extends PipelinePlugin {
                             scene.scene,
                             lights.pointLights,
                             this.deferredPointLightMaterial,
-                            (l: PointLight) => {
+                            (l: PointLight<Texture2D | TextureV2>) => {
                                 l.viewMatrix.copy(matrixWorldInverse);
                                 l.invViewMatrix.copy(matrixViewInverse);
                                 if (
@@ -879,7 +881,7 @@ export class DeferredDrawDirectionalLightMaterial extends DeferredLightBase<Dire
         this.light.updateUniformForDefer(program);
     }
 }
-export class DeferredDrawPointLightMaterial extends DeferredLightBase<PointLight> {
+export class DeferredDrawPointLightMaterial extends DeferredLightBase<PointLight<Texture2D | TextureV2>> {
     className(): string {
         return 'DeferredDrawPointLightMaterial';
     }
@@ -965,7 +967,7 @@ export class DeferredDrawPointLightMaterial extends DeferredLightBase<PointLight
         this.light.updateUniformForDefer(program);
     }
 }
-export class DeferredDrawSpotLightMaterial extends DeferredLightBase<SpotLight> {
+export class DeferredDrawSpotLightMaterial extends DeferredLightBase<SpotLight<Texture2D | TextureV2>> {
     className(): string {
         return 'DeferredDrawSpotLightMaterial';
     }

@@ -1,4 +1,14 @@
-import { Clock, EventType, Viewer, type SkinnedMesh, type IViewerContext, type __INTERNAL__ } from '@qunhe/egs';
+import {
+    Clock,
+    EventType,
+    Viewer,
+    type Material,
+    type SkinnedMesh,
+    type SourceTexture,
+    type Texture2D,
+    type IViewerContext,
+    type __INTERNAL__,
+} from '@qunhe/egs';
 import type { AnimationMixer } from './AnimationMixer.js';
 import type { ISkinnedMesh, Skeleton } from './Skeleton.js';
 
@@ -6,7 +16,7 @@ export const SkeletonUpdatedEvent = new EventType();
 
 interface SkeletonBinding {
     mixer: AnimationMixer;
-    meshes: SkinnedMesh[];
+    meshes: Pick<SkinnedMesh, 'update'>[];
 }
 
 /**
@@ -77,20 +87,26 @@ export class AnimationPlugin implements __INTERNAL__.ViewerPlugin {
      * @param skeleton {@link Skeleton} to be bound
      * @param mixer {@link AnimationMixer} to be bound to listen for events
      */
-    bindSkinned(mesh: SkinnedMesh, skeleton: Skeleton, mixer: AnimationMixer) {
-        mesh.bind(skeleton.texture);
+    bindSkinned<M extends Material = Material, T extends SourceTexture | Texture2D = Texture2D>(
+        mesh: SkinnedMesh<M, T>,
+        skeleton: Skeleton,
+        mixer: AnimationMixer,
+    ) {
+        (mesh as unknown as SkinnedMesh<M, SourceTexture>).bind(skeleton.texture);
         const skeletonBinding = this.skeletonMap.get(skeleton) ?? { mixer, meshes: [] };
         skeletonBinding.meshes.push(mesh);
         this.skeletonMap.set(skeleton, skeletonBinding);
-        (mesh as ISkinnedMesh).skeleton = skeleton;
+        (mesh as ISkinnedMesh<M, T>).skeleton = skeleton;
     }
 
     /**
      * Unbind {@link SkinnedMesh}
      * @param mesh
      */
-    unbindSkinned(mesh: SkinnedMesh) {
-        const skeleton = (mesh as ISkinnedMesh).skeleton;
+    unbindSkinned<M extends Material = Material, T extends SourceTexture | Texture2D = Texture2D>(
+        mesh: SkinnedMesh<M, T>,
+    ) {
+        const skeleton = (mesh as ISkinnedMesh<M, T>).skeleton;
         if (skeleton !== undefined) {
             const skeletonBinding = this.skeletonMap.get(skeleton);
             if (skeletonBinding) {
@@ -102,7 +118,7 @@ export class AnimationPlugin implements __INTERNAL__.ViewerPlugin {
                     }
                 }
             }
-            (mesh as ISkinnedMesh).skeleton = undefined;
+            (mesh as ISkinnedMesh<M, T>).skeleton = undefined;
         }
     }
 }

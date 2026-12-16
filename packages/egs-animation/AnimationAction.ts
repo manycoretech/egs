@@ -1,4 +1,13 @@
-import { Drawable, EventType, type Material, type MeshPhongMaterial, type Object3D, Vector2 } from '@qunhe/egs';
+import {
+    Drawable,
+    EventType,
+    type Material,
+    type MeshPhongMaterial,
+    type Object3D,
+    type Texture2D,
+    type __INTERNAL__,
+    Vector2,
+} from '@qunhe/egs';
 import { type AnimationClip, Blend, Loop } from './type.js';
 import type { Interpolant } from './interpolants/Interpolant.js';
 import { PropertyMixer } from './PropertyMixer.js';
@@ -6,9 +15,12 @@ import { parseTrackPath, createInterpolant } from './utils.js';
 import type { ISkinnedMesh } from './Skeleton.js';
 import type { AnimationMixer } from './AnimationMixer.js';
 
+/**
+ * @internal
+ */
 export interface ActionCtx {
     propertyMixerMap: Map<string, PropertyMixer>;
-    materialSet: Set<MeshPhongMaterial>;
+    materialSet: Set<MeshPhongMaterial<Texture2D | __INTERNAL__.TextureV2>>;
 }
 
 export const AnimationFinishEvent = new EventType<{ action: AnimationAction }>();
@@ -68,6 +80,9 @@ export class AnimationAction {
         return this.duration;
     }
 
+    /**
+     * @internal
+     */
     constructor(root: Object3D, clip: AnimationClip, ctx: ActionCtx, mixer: AnimationMixer) {
         const { propertyMixerMap, materialSet } = ctx;
         this.name = clip.name;
@@ -90,7 +105,9 @@ export class AnimationAction {
             if (nodeName) {
                 let nodeTarget: Object3D | Material | undefined;
                 if (scope) {
-                    const material = getMaterialByName(nodeName, root) as MeshPhongMaterial;
+                    const material = getMaterialByName(nodeName, root) as MeshPhongMaterial<
+                        Texture2D | __INTERNAL__.TextureV2
+                    >;
                     if (material !== undefined) {
                         nodeTarget = material;
                         if (!materialSet.has(material)) {

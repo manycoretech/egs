@@ -1,21 +1,20 @@
 import {
-    Application,
     type Object3D,
     Matrix4,
-    Texture2D,
+    SourceTexture,
+    TextureDimension,
+    TextureFormat,
+    TextureViewDimension,
     _Math,
-    WebGLPixelFormat,
-    TextureDataType,
     __INTERNAL__,
+    type Material,
     type SkinnedMesh,
+    type Texture2D,
 } from '@qunhe/egs';
-import semver from 'semver';
 
 import Object3DChangeEvent = __INTERNAL__.Object3DChangeEvent;
 
 const tempMat = new Matrix4();
-
-const EGS_VERSION_1_2_X = semver.satisfies(Application.version, '1.2.x');
 
 /**
  * A special class used by {@link SkinnedMesh} containing an array of bones.
@@ -25,10 +24,10 @@ export class Skeleton {
     private boneInverses: Matrix4[];
 
     private boneMatrices: Float32Array;
-    private boneTexture: Texture2D;
+    private boneTexture: SourceTexture;
     private needUpdate = true;
 
-    get texture() {
+    get texture(): SourceTexture {
         return this.boneTexture;
     }
 
@@ -66,13 +65,18 @@ export class Skeleton {
             tempMat.toArray(this.boneMatrices as any as number[], i * 16);
         }
 
-        this.boneTexture = Texture2D.createByMainLayerSource(
-            this.boneMatrices,
-            WebGLPixelFormat.RGBA,
-            TextureDataType.FloatType,
+        this.boneTexture = new SourceTexture(
+            TextureDimension.D2,
+            TextureViewDimension.D2,
+            TextureFormat.Rgba32Float,
             size,
             size,
-        ).configAsDataTexture();
+            1,
+            false,
+            false,
+        )
+            .configAsDataTexture()
+            .setLevelData(this.boneMatrices, 0);
 
         for (let i = 0; i < bones.length; i++) {
             const bone = bones[i];
@@ -87,7 +91,7 @@ export class Skeleton {
     /**
      * Update animation and sync bone matrix texture
      */
-    update(isWASM: boolean = false) {
+    update(_isWASM: boolean = false) {
         const { bones, boneInverses, boneMatrices } = this;
         bones[0].updateMatrixWorld();
 
@@ -99,13 +103,7 @@ export class Skeleton {
                 tempMat.multiplyMatrices(matrix, boneInverses[i]);
                 tempMat.toArray(boneMatrices as any as number[], i * 16);
             }
-            if (isWASM && EGS_VERSION_1_2_X) {
-                this.boneTexture.source.modifyMain(main => {
-                    main.source = new Float32Array(this.boneMatrices.buffer);
-                });
-            } else {
-                this.boneTexture.freeGPU();
-            }
+            this.boneTexture.setLevelData(new Float32Array(this.boneMatrices.buffer), 0);
         }
         return needUpdate;
     }
@@ -114,6 +112,9 @@ export class Skeleton {
 /**
  * A special interface used for bound {@link SkinnedMesh}
  */
-export interface ISkinnedMesh extends SkinnedMesh {
+export interface ISkinnedMesh<
+    M extends Material = Material,
+    T extends SourceTexture | Texture2D = Texture2D,
+> extends SkinnedMesh<M, T> {
     skeleton?: Skeleton;
 }

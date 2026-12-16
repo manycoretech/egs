@@ -1,4 +1,4 @@
-import type { Object3D, Texture, SkinnedMesh } from '@qunhe/egs';
+import type { Material, Object3D, SkinnedMesh, SourceTexture, Texture, Texture2D } from '@qunhe/egs';
 import { TextureTransformExtension, MaterialsUnlitExtension, AnimationPointerExtension } from './extensions/index.js';
 import { parseGLTF } from './parseGLTF.js';
 import { ResourceManager } from './resource.js';
@@ -9,16 +9,19 @@ export interface LoaderConfig {
     textureLoader: (url: string) => Promise<Texture>;
 }
 
-export interface ParseResult {
+export interface ParseResult<T extends SourceTexture | Texture2D = Texture2D> {
     source: GLTF;
     scene: Object3D;
     scenes: Object3D[];
     animations: Animation[];
-    skeletons: Map<ISkeleton, SkinnedMesh[]>;
+    skeletons: Map<ISkeleton, SkinnedMesh<Material, T>[]>;
     componentMap: Map<Object3D, Object3D>;
 }
 
-export async function loadGLTF(data: ArrayBuffer | string, config: LoaderConfig): Promise<ParseResult> {
+export async function loadGLTF<T extends SourceTexture | Texture2D = Texture2D>(
+    data: ArrayBuffer | string,
+    config: LoaderConfig,
+): Promise<ParseResult<T>> {
     const { data: gltf, binaryBuffer } = parseGLTF(data);
 
     const { asset, extensionsUsed = [], extensionsRequired = [] } = gltf;
@@ -66,7 +69,7 @@ export async function loadGLTF(data: ArrayBuffer | string, config: LoaderConfig)
         extensions,
         textureLoader: config.textureLoader,
     });
-    const ctx: ParseCtx = {
+    const ctx: ParseCtx<T> = {
         scenes: gltf.scenes || [],
         nodes: gltf.nodes || [],
         meshes: gltf.meshes || [],

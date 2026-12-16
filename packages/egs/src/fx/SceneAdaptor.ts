@@ -9,6 +9,8 @@ import type { PassExecuteCtx } from '../rendergraph/nodes/PassNode.js';
 import { Shadow } from '../scene/shadows/Shadow.js';
 import { PipelineFilters } from './PipelineAPI.js';
 import type { ResizeFN } from '../rendergraph/nodes/utils.js';
+import type { Texture2D } from '../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../elements/textures/TextureV2.js';
 
 export class SceneAdaptorDispatcher {
     adaptor: SceneAdaptor;
@@ -282,7 +284,7 @@ export class SceneAdaptor {
         return this.proxied.project(camera, false, undefined, DrawcallListClassifyList.opaque, false);
     };
 
-    getSpotShadowMapCaster = (light: SpotLight, useProxy: boolean) => {
+    getSpotShadowMapCaster = <T extends Texture2D | TextureV2 = Texture2D>(light: SpotLight<T>, useProxy: boolean) => {
         const shadow = light.shadow;
         const camera = shadow.camera;
         shadow.updateCamera(light);
@@ -299,7 +301,7 @@ export class SceneAdaptor {
         return shadowList.project(camera, false, undefined, DrawcallListClassifyList.opaque);
     };
 
-    getSpotShadowMapCasterUnfiltered = (light: SpotLight) => {
+    getSpotShadowMapCasterUnfiltered = <T extends Texture2D | TextureV2 = Texture2D>(light: SpotLight<T>) => {
         const shadow = light.shadow;
         const camera = shadow.camera;
         shadow.updateCamera(light);

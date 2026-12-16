@@ -70,7 +70,7 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
         builder.addFragmentCustom(getCustomFrag(false)).addFragment(ShaderBlockPool.InverseTransformDirection);
     }
 
-    updateSpotNearFar(fullList: DrawableList, light: SpotLight) {
+    updateSpotNearFar(fullList: DrawableList, light: SpotLight<T>) {
         if (!this.enabled) {
             return;
         }
@@ -109,14 +109,14 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
         this.updateCameraAndShadowMatrices(light);
     }
 
-    updateCameraAndShadowMatrices(light: SpotLight) {
+    updateCameraAndShadowMatrices(light: SpotLight<T>) {
         // Update light.target by rotation if isRotationModeOn is true.
         if (light.isRotationModeOn) {
             light.updateWorldMatrix(true, false);
             // Multiply by 2000 to avoid excessive jitter
             light.target.position
                 .setFromMatrixPosition(light.matrixWorld)
-                .sub((light as SpotLight).getDirection().multiplyScalar(2000));
+                .sub(light.getDirection().multiplyScalar(2000));
         }
         super.updateCameraAndShadowMatrices(light);
 

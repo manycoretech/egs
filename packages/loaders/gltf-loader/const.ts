@@ -1,4 +1,4 @@
-import { MeshPhongMaterial, Texture2D, WebGLPixelFormat, TextureDataType } from '@qunhe/egs';
+import { MeshPhongMaterial, SourceTexture, TextureDimension, TextureFormat, TextureViewDimension } from '@qunhe/egs';
 import type { IAccessorType, AccessorComponentType } from './type.js';
 
 export const WEBGL_COMPONENT_TYPES: Record<AccessorComponentType, any> = {
@@ -38,12 +38,20 @@ export const INTERPOLATION = {
 
 export const textDecoder = new TextDecoder();
 
-export const DEFAULT_MATERIAL = new MeshPhongMaterial();
+export const DEFAULT_MATERIAL = new MeshPhongMaterial<SourceTexture>();
 
-export const EMPTY_TEXTURE = Texture2D.createByMainLayerSource(
-    new Uint8Array([233, 233, 233, 255]),
-    WebGLPixelFormat.RGBA,
-    TextureDataType.UnsignedByteType,
-    1,
-    1,
-);
+let emptyTexture: SourceTexture | undefined;
+
+export function getEmptyTexture(): SourceTexture {
+    emptyTexture ??= new SourceTexture(
+        TextureDimension.D2,
+        TextureViewDimension.D2,
+        TextureFormat.Rgba8Unorm,
+        1,
+        1,
+        1,
+        false,
+        false,
+    ).setLevelData(new Uint8Array([233, 233, 233, 255]), 0);
+    return emptyTexture;
+}
