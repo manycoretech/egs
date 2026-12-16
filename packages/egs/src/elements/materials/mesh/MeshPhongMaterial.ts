@@ -26,12 +26,10 @@ import type { TextureV2 } from '../../textures/TextureV2.js';
 
 export type MeshPhongMaterialParameters<T extends Texture2D | TextureV2 = Texture2D> = MaterialParameters &
     ConvertMaterialParameters<
-        Pick<
-            MeshPhongMaterial<T>,
-            'color' | 'specular' | 'opacity' | 'opacityTex' | 'shininess' | 'specularStrength' | 'uvTransform'
-        >
+        Pick<MeshPhongMaterial<T>, 'color' | 'specular' | 'opacity' | 'shininess' | 'specularStrength' | 'uvTransform'>
     > & {
         texture?: T | null;
+        opacityTex?: T | null;
     };
 
 const keys = ['color', 'texture', 'specular', 'opacity', 'opacityTex', 'shininess', 'specularStrength', 'uvTransform'];
