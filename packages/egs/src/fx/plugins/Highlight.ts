@@ -22,7 +22,7 @@ import type { RenderGraph } from '../../rendergraph/RenderGraph.js';
 import type { SceneAdaptorDispatcher } from '../SceneAdaptor.js';
 import { Platform } from '../../utils/Platform.js';
 import { Vector2 } from '../../math/Vector2.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import { TextureFormat } from '../../elements/textures/types.js';
 
 /**
@@ -165,7 +165,7 @@ export class HighlightPlugin extends PipelinePlugin {
 
     notifyChanged() {
         for (const material of this.blendMaterials) {
-            material.map = Texture2D.default;
+            material.map = SourceTexture.default2D;
         }
     }
 

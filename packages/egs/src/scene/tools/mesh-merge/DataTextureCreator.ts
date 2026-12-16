@@ -1,5 +1,4 @@
-import { WebGLPixelFormat, WebGLShaderDataType } from '../../../renderer/webgl/WGLConstants.js';
-import { TextureDataType } from '../../../utils/Constants.js';
+import { WebGLShaderDataType } from '../../../renderer/webgl/WGLConstants.js';
 import { _Math } from '../../../math/Math.js';
 import { Color, type ReadonlyColor } from '../../../math/Color.js';
 import { logger } from '../../../utils/Logger.js';
@@ -8,8 +7,10 @@ import type { Vector2 } from '../../../math/Vector2.js';
 import type { Material } from '../../../elements/materials/Material.js';
 import { type ShaderBuilder, ShaderInjectionTypes } from '../../../renderer/shader/builders/ShaderBuilder.js';
 import type { WGLProgram } from '../../../renderer/webgl/WGLProgram.js';
-import { Texture2D, Texture2DCommonLayer } from '../../../elements/textures/Texture2D.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
 import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
+import { SourceTexture } from '../../../elements/textures/SourceTexture.js';
+import { TextureDimension, TextureFormat, TextureViewDimension } from '../../../elements/textures/types.js';
 
 type DataTextureStorageAble = number | Color | Vector3 | Vector2 | ReadonlyColor;
 
@@ -68,7 +69,10 @@ export function createShaderInjectionsForDataTextureSchema<M extends Material>(
 /**
  * Creates a data texture from material schema values.
  */
-export function createDataTexture<M extends Material>(schema: DataTextureSchema<M>, inputs: M[]): Texture2D {
+export function createDataTexture<M extends Material>(
+    schema: DataTextureSchema<M>,
+    inputs: ReadonlyArray<M>,
+): SourceTexture {
     const imageWidth = _Math.ceilPowerOfTwo(inputs.length);
     const imageHeight = _Math.ceilPowerOfTwo(schema.schema.length);
     const dataLength = imageWidth * imageHeight * 4;
@@ -91,11 +95,18 @@ export function createDataTexture<M extends Material>(schema: DataTextureSchema<
         });
     });
 
-    return Texture2D.createByMainLayer(
-        Texture2DCommonLayer.create(data, imageWidth, imageHeight)
-            .setFormat(WebGLPixelFormat.RGBA)
-            .setType(TextureDataType.UnsignedByteType),
-    ).configAsDataTexture();
+    return new SourceTexture(
+        TextureDimension.D2,
+        TextureViewDimension.D2,
+        TextureFormat.Rgba8Unorm,
+        imageWidth,
+        imageHeight,
+        1,
+        false,
+        false,
+    )
+        .setLevelData(data, 0)
+        .configAsDataTexture();
 }
 
 function convertUint8(value: number): number {

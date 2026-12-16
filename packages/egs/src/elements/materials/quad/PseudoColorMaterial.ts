@@ -4,13 +4,13 @@ import { type ShaderBuilder, ShaderInjectionTypes } from '../../../renderer/shad
 import { materialProperty } from '../../../ContentAPI.js';
 import type { ShaderComponentRegistry } from '../../../scene/ShaderComponentRegistry.js';
 import { HashKeyBuilder } from '../../../utils/HashKeyBuilder.js';
-import { Texture2D } from '../../textures/Texture2D.js';
+import { SourceTexture } from '../../textures/SourceTexture.js';
 import type { Texture } from '../../textures/Texture.js';
 import { WebGLShaderDataType } from '../../../renderer/webgl/WGLConstants.js';
 
 export class PseudoColorMaterial extends PassQuadMaterialBase {
     @materialProperty()
-    hdr: Texture = Texture2D.default;
+    hdr: Texture = SourceTexture.default2D;
     version: number = 0;
     @materialProperty()
     colors: number[] = [0];

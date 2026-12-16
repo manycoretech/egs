@@ -22,13 +22,7 @@ export abstract class Texture extends ElementEventDispatcher implements Elements
      * @internal
      */
     readonly isInternal: boolean;
-    /**
-     * @internal
-     */
     readonly dimension: TextureDimension;
-    /**
-     * @internal
-     */
     readonly viewDimension: TextureViewDimension;
     /**
      * @internal
@@ -625,8 +619,8 @@ export class SamplerDescriptor {
     }
 }
 
-export function createImgByUrl(url: string, { crossOrigin = '' } = {}): HTMLImageElement {
-    const image = document.createElementNS('http://www.w3.org/1999/xhtml', 'img') as HTMLImageElement;
+export function createImgByUrl(url: string, { crossOrigin = '' } = {}) {
+    const image = document.createElement('img');
     if (crossOrigin !== undefined) {
         image.crossOrigin = crossOrigin;
     }

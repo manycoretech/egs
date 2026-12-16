@@ -3,11 +3,16 @@ import { Mesh } from './Mesh.js';
 import type { MeshPhongMaterial } from '../../elements/materials/mesh/MeshPhongMaterial.js';
 import type { PopBufferGeometry } from '../../elements/geometries/containers/PopBufferGeometry.js';
 import { drawableState } from '../../ContentAPI.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 
 /**
  * This is a spacial mesh to draw content in one WebGL Drawcall.
  */
-export class PopMesh extends Mesh<MeshPhongMaterial, PopBufferGeometry> {
+export class PopMesh<T extends Texture2D | TextureV2 = Texture2D> extends Mesh<
+    MeshPhongMaterial<T>,
+    PopBufferGeometry
+> {
     /**
      * Check the type whether it belongs to PopMesh.
      */
@@ -45,7 +50,7 @@ export class PopMesh extends Mesh<MeshPhongMaterial, PopBufferGeometry> {
      */
     lodInfo = new Float32Array([1, 1, 0, 0, 0]);
 
-    constructor(geometry: PopBufferGeometry, material: MeshPhongMaterial[]) {
+    constructor(geometry: PopBufferGeometry, material: MeshPhongMaterial<T>[]) {
         super(geometry, material);
         this.shouldUseGeometryGroupsWhenOnlyHasOneMaterial = true;
     }
@@ -84,7 +89,7 @@ export class PopMesh extends Mesh<MeshPhongMaterial, PopBufferGeometry> {
     /**
      * Create a clone of this instance.
      */
-    clone(): PopMesh {
+    clone(): PopMesh<T> {
         return new PopMesh(this.geometry, this._material.slice()).copy(this);
     }
 }

@@ -25,7 +25,7 @@ import { OutlineComposeMaterial } from '../../elements/materials/quad/OutlineCom
 import { TypeAssert } from '../../scene/tools/TypeAssert.js';
 import { MeshBasicMaterial } from '../../elements/materials/mesh/MeshBasicMaterial.js';
 import { bindRenderSize } from '../../rendergraph/nodes/utils.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import { TextureFormat } from '../../elements/textures/types.js';
 import type { ShaderComponentRegistry } from '../../scene/ShaderComponentRegistry.js';
 
@@ -110,8 +110,8 @@ export class OutlinePlugin extends PipelinePlugin {
 
     notifyChanged() {
         this.computeMaterial.depthMap = null;
-        this.computeMaterial.indexNormalMap = Texture2D.default;
-        this.composeMaterial.tDiffuse = Texture2D.default;
+        this.computeMaterial.indexNormalMap = SourceTexture.default2D;
+        this.composeMaterial.tDiffuse = SourceTexture.default2D;
     }
 
     private drivenCullingMaterial = new DrivenCullingMaterial();

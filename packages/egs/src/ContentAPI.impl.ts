@@ -99,19 +99,7 @@ export const ContentBridge: Required<ContentAPI> = {
             }
         }
     },
-    init_default_texture(t: Texture2D) {
-        try {
-            const _l = registeredContentAPI.length;
-            for (let _i = 0; _i < _l; _i++) {
-                registeredContentAPI[_i]?.init_default_texture?.(t);
-            }
-        } catch (e) {
-            if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
-                throw e;
-            }
-        }
-    },
-    init_ltc(ltc_1: Texture2D, ltc_2: Texture2D) {
+    init_ltc(ltc_1: Texture2D | SourceTexture, ltc_2: Texture2D | SourceTexture) {
         try {
             const _l = registeredContentAPI.length;
             for (let _i = 0; _i < _l; _i++) {
@@ -959,16 +947,7 @@ export const ManagedContentBridge: Required<ContentManagedAPI> = {
             }
         }
     },
-    init_default_texture(t: Texture2D) {
-        try {
-            return registeredManagedContentAPI?.init_default_texture?.(t);
-        } catch (e) {
-            if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
-                throw e;
-            }
-        }
-    },
-    init_ltc(ltc_1: Texture2D, ltc_2: Texture2D) {
+    init_ltc(ltc_1: Texture2D | SourceTexture, ltc_2: Texture2D | SourceTexture) {
         try {
             return registeredManagedContentAPI?.init_ltc?.(ltc_1, ltc_2);
         } catch (e) {

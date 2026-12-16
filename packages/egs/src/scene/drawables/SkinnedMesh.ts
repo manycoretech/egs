@@ -122,7 +122,7 @@ export class SkinnedMesh<M extends Material = Material, T extends SourceTexture 
             m.addComponent(new SkinningShaderComponent());
         });
         if (hasManagedContentAPI() && ManagedContentBridge.isContentOwnGeometricData()) {
-            ContentBridge.skinnedMeshSetSkeleton(this as any);
+            ContentBridge.skinnedMeshSetSkeleton(this);
         } else {
             this.computeBoneBoundingBoxes();
         }

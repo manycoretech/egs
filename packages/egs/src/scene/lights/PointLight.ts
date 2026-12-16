@@ -9,7 +9,8 @@ import { Light } from './Light.js';
 import type { Nullable } from '../../utils/Utils.js';
 import { lightProperty } from '../../ContentAPI.js';
 import { Vector2 } from '../../math/Vector2.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 /**
  * A light that gets emitted from a single point in all directions.
@@ -58,13 +59,13 @@ export class PointLight<T extends TextureV2 | Texture2D = Texture2D> extends Lig
 
     private _textureIES_inner: Nullable<T> = null;
     @lightProperty()
-    protected _textureIES: T = Texture2D.default as any;
+    protected _textureIES: T = SourceTexture.default2D as any;
     get textureIES(): Nullable<T> {
         return this._textureIES_inner;
     }
     set textureIES(value: Nullable<T>) {
         this._textureIES_inner = value;
-        this._textureIES = value || (Texture2D.default as any);
+        this._textureIES = value || (SourceTexture.default2D as any);
     }
     /**
      * The intensity scale of IES file.
@@ -163,7 +164,7 @@ export class PointLight<T extends TextureV2 | Texture2D = Texture2D> extends Lig
     }
 
     updateUniformForDefer(program: WGLProgram) {
-        program.setTexture2D('pointLightIES', this.textureIES || Texture2D.default);
+        program.setTexture2D('pointLightIES', this.textureIES || SourceTexture.default2D);
         if (this.shadow.enabled) {
             program.setUniform('viewMatrix', this.viewMatrix);
         }
@@ -246,8 +247,8 @@ export class PointLight<T extends TextureV2 | Texture2D = Texture2D> extends Lig
         this.shadow.camera.destroy();
     }
 
-    getIESMapOrDefault() {
-        return this.textureIES || Texture2D.default;
+    getIESMapOrDefault(): T {
+        return this.textureIES || (SourceTexture.default2D as any);
     }
 }
 

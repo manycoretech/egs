@@ -10,7 +10,8 @@ import type { WGLProgram } from '../../webgl/WGLProgram.js';
 import { createShaderBlock } from '../builders/ShaderBlock.js';
 import { ShaderBlockPool } from '../builders/ShaderBlockPool.js';
 import { BuiltInUniformTypes } from '../../RenderState/BuiltInUniforms.js';
-import { TextureCube } from '../../../elements/textures/TextureCube.js';
+import type { TextureCube } from '../../../elements/textures/TextureCube.js';
+import { SourceTexture } from '../../../elements/textures/SourceTexture.js';
 import type { Texture2D } from '../../../elements/textures/Texture2D.js';
 import type { Serializer, Deserializer } from '../../../utils/Serialization.js';
 import { ContentBridge, materialProperty } from '../../../ContentAPI.js';
@@ -46,7 +47,7 @@ export class EnvMapIBLShaderComponent<
      * The environment map accept Texture and CubeTexture.
      */
     @materialProperty()
-    envMap: T = TextureCube.default as any;
+    envMap: T = SourceTexture.defaultCube as any;
     /**
      * Let refractionRatio enable.
      */
@@ -135,7 +136,7 @@ export class EnvMapIBLShaderComponent<
      * @internal
      */
     updateShadingUniforms(program: WGLProgram) {
-        program.setTextureCube('envMap', this.envMap as TextureCube);
+        program.setTextureCube('envMap', this.envMap);
         program.setUniform('reflectivity', this.reflectivity);
         // program.setUniform('maxMipLevel', this.maxMipLevel);
         // program.setUniform('envMapIntensity', this.envMapIntensity);

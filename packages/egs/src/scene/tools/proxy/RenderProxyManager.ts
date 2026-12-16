@@ -12,6 +12,8 @@ import { hasManagedContentAPI, ManagedContentBridge } from '../../../ContentAPI.
 import { PopMeshMergeManager } from '../mesh-merge/PopMeshMergeManager.js';
 import type { PopMesh } from '../../drawables/PopMesh.js';
 import { TextureCompression } from '../../../fx/plugins/PipelinePlugin.js';
+import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
 
 export class RenderProxyManager {
     private scene: Scene3D;
@@ -81,7 +83,7 @@ export class RenderProxyManager {
         this.isProxyChanged = true;
     }
 
-    mergePopMesh(popMesh: PopMesh) {
+    mergePopMesh<T extends Texture2D | TextureV2>(popMesh: PopMesh<T>) {
         if (hasManagedContentAPI() && ManagedContentBridge.isContentOwnGeometricData()) {
             return null;
         }

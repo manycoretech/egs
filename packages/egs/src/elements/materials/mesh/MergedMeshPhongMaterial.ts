@@ -13,13 +13,16 @@ import {
 import { Utils } from '../../../utils/Utils.js';
 import { materialProperty } from '../../../ContentAPI.js';
 import type { ShaderComponentRegistry } from '../../../scene/ShaderComponentRegistry.js';
-import { Texture2D } from '../../textures/Texture2D.js';
+import type { Texture2D } from '../../textures/Texture2D.js';
+import { SourceTexture } from '../../textures/SourceTexture.js';
 import type { TextureV2 } from '../../textures/TextureV2.js';
 import type { Texture } from '../../textures/Texture.js';
 
 const textureNames = new Array(32).fill(0).map((_, i) => `map${i}`); // this to avoid runtime string build
 
-export const MergedMeshPhongMaterialDataTextureSchema = new DataTextureSchemaInstance<MeshPhongMaterial>({
+export const MergedMeshPhongMaterialDataTextureSchema = new DataTextureSchemaInstance<
+    MeshPhongMaterial<Texture2D | TextureV2>
+>({
     schema: [
         {
             shaderVaryName: 'vColorAlphaCoord',
@@ -66,7 +69,7 @@ export class MergedMeshPhongMaterial<T extends Texture2D | TextureV2 = Texture2D
     }
 
     @materialProperty()
-    dataTexture: T = Texture2D.default as any;
+    dataTexture: Texture2D | TextureV2 = SourceTexture.default2D;
     @materialProperty()
     textures: T[] = [];
 
@@ -85,7 +88,7 @@ export class MergedMeshPhongMaterial<T extends Texture2D | TextureV2 = Texture2D
             if (this.textures[i] !== undefined) {
                 program.setTexture2D(textureNames[i], this.textures[i]);
             } else {
-                program.setTexture2D(textureNames[i], Texture2D.default);
+                program.setTexture2D(textureNames[i], SourceTexture.default2D);
             }
         }
         MergedMeshPhongMaterialDataTextureSchema.updateUniform(this.dataTexture, program);

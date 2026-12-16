@@ -1,5 +1,11 @@
 # EGS 发布说明 Release Notes
 
+## DEV
+
+1. 优化
+    - 修复部分类型缺失
+    - 内部全面替换SourceTexture
+
 ## 1.2.104
 
 1. 优化

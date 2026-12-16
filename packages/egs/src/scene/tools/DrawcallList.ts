@@ -18,6 +18,8 @@ import { Frustum } from '../../math/Frustum.js';
 import { ContentBridge } from '../../ContentAPI.js';
 import type { PopMesh } from '../drawables/PopMesh.js';
 import type { InstanceMesh } from '../drawables/InstanceMesh.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 
 // This for indicate pop is set to max level by renderer auto level
 const MAX_LEVEL_MAGIC_NUMBER = 17;
@@ -461,8 +463,8 @@ function calculateLevelFactor(
     return levelFactor;
 }
 
-export function updateLODbyLevel(
-    object: PopMesh | InstanceMesh,
+export function updateLODbyLevel<T extends Texture2D | TextureV2 = Texture2D>(
+    object: PopMesh<T> | InstanceMesh,
     geometry: PopBufferGeometry,
     levelFactor: number,
     isLODEnabled = true,

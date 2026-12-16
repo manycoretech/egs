@@ -4,6 +4,8 @@ import { Vector3 } from '../../../math/Vector3.js';
 import { Vector2 } from '../../../math/Vector2.js';
 import type { PopBufferGeometry } from '../../../elements/geometries/containers/PopBufferGeometry.js';
 import type { MeshPhongMaterial } from '../../../elements/materials/mesh/MeshPhongMaterial.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
 
 // indexValue => materialIndex
 let usedMap = new Uint16Array(10000);
@@ -113,9 +115,9 @@ function getMaterialGroup(
 }
 
 const vec3 = new Vector3();
-export function generateTransformedUVAttribute(
+export function generateTransformedUVAttribute<T extends Texture2D | TextureV2>(
     geometry: PopBufferGeometry,
-    materials: ReadonlyArray<MeshPhongMaterial>,
+    materials: ReadonlyArray<MeshPhongMaterial<T>>,
 ): Float32Array {
     let needTransform = false;
     for (let i = 0; i < materials.length; ++i) {

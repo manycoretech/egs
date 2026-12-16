@@ -46,6 +46,8 @@ import type { SpriteBufferGeometry } from '../../elements/geometries/containers/
 import type { DeferredMaterial } from '../../elements/materials/base/index.js';
 import type { LegacySourceTexture } from '../../elements/textures/Texture.js';
 import type { SourceTexture } from '../../elements/textures/SourceTexture.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 import type { Splat } from '../splat/Splat.js';
 
 /**
@@ -112,11 +114,13 @@ export class TypeAssert {
         return obj.isMesh === true;
     }
 
-    static isPopMesh(obj: any): obj is PopMesh {
+    static isPopMesh<T extends Texture2D | TextureV2 = Texture2D>(obj: any): obj is PopMesh<T> {
         return obj.isPopMesh === true;
     }
 
-    static isSkinnedMesh(obj: any): obj is SkinnedMesh {
+    static isSkinnedMesh<M extends Material = Material, T extends Texture2D | SourceTexture = Texture2D>(
+        obj: any,
+    ): obj is SkinnedMesh<M, T> {
         return obj.isSkinnedMesh === true;
     }
 
@@ -158,7 +162,7 @@ export class TypeAssert {
         return obj.isShadow === true;
     }
 
-    static isSprite(obj: any): obj is Sprite {
+    static isSprite<T extends Texture2D | TextureV2 = Texture2D>(obj: any): obj is Sprite<T> {
         return obj.isSprite === true;
     }
 
@@ -206,11 +210,11 @@ export class TypeAssert {
         return value.isDirectionalLight === true;
     }
 
-    static isSpotLight(value: any): value is SpotLight {
+    static isSpotLight<T extends Texture2D | TextureV2 = Texture2D>(value: any): value is SpotLight<T> {
         return value.isSpotLight === true;
     }
 
-    static isPointLight(value: any): value is PointLight {
+    static isPointLight<T extends Texture2D | TextureV2 = Texture2D>(value: any): value is PointLight<T> {
         return value.isPointLight === true;
     }
 
@@ -230,19 +234,21 @@ export class TypeAssert {
         return value.isLightableMaterial === true;
     }
 
-    static isSpriteMaterial(value: any): value is SpriteMaterial {
+    static isSpriteMaterial<T extends Texture2D | TextureV2 = Texture2D>(value: any): value is SpriteMaterial<T> {
         return value.isSpriteMaterial === true;
     }
 
-    static isMeshBasicMaterial(value: any): value is MeshBasicMaterial {
+    static isMeshBasicMaterial<T extends Texture2D | TextureV2 = Texture2D>(value: any): value is MeshBasicMaterial<T> {
         return value.isMeshBasicMaterial === true;
     }
 
-    static isMeshPhongMaterial(value: any): value is MeshPhongMaterial {
+    static isMeshPhongMaterial<T extends Texture2D | TextureV2 = Texture2D>(value: any): value is MeshPhongMaterial<T> {
         return value.isMeshPhongMaterial === true;
     }
 
-    static isMergedMeshPhongMaterial(value: any): value is MergedMeshPhongMaterial {
+    static isMergedMeshPhongMaterial<T extends Texture2D | TextureV2 = Texture2D>(
+        value: any,
+    ): value is MergedMeshPhongMaterial<T> {
         return value.isMergedMeshPhongMaterial === true;
     }
 

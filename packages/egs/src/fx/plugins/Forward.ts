@@ -52,7 +52,7 @@ import { MixPlanarShadowMaterial } from '../../elements/materials/quad/MixPlanar
 import type { RenderTargetNode } from '../../rendergraph/nodes/RenderTargetNode.js';
 import { RendererBackend } from '../../renderer/IRenderer.js';
 import { TextureFormat } from '../../elements/textures/types.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 
 const tmpVec3 = new Vector3();
 
@@ -1242,8 +1242,8 @@ export class ForwardPlugin extends PipelinePlugin {
 
     notifyChanged() {
         this.frameSyncId = -1;
-        this.planarShadowCopyMaterial.tDiffuse = Texture2D.default;
-        this.blurXMaterial.tDiffuse = Texture2D.default;
-        this.blurYMaterial.tDiffuse = Texture2D.default;
+        this.planarShadowCopyMaterial.tDiffuse = SourceTexture.default2D;
+        this.blurXMaterial.tDiffuse = SourceTexture.default2D;
+        this.blurYMaterial.tDiffuse = SourceTexture.default2D;
     }
 }

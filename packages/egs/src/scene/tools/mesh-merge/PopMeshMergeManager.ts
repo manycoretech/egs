@@ -7,9 +7,11 @@ import type { MeshPhongMaterial } from '../../../elements/materials/mesh/MeshPho
 import { PopMeshMerger } from './PopMeshMerger.js';
 import type { Color } from '../../../math/Color.js';
 import type { Matrix3 } from '../../../math/Matrix3.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
 
-const merger = new PopMeshMerger();
-function mergePopMesh(mesh: PopMesh): Nullable<MergedMeshData> {
+const merger = new PopMeshMerger<Texture2D | TextureV2>();
+function mergePopMesh<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): Nullable<MergedMeshData<T>> {
     const mergeResult = merger.merge([mesh]);
     if (mergeResult === null) {
         return null;
@@ -17,18 +19,18 @@ function mergePopMesh(mesh: PopMesh): Nullable<MergedMeshData> {
     const result = mergeResult[0];
     return {
         geometry: result.geometry,
-        material: result.getMaterials() as MergedMeshPhongMaterial[],
+        material: result.getMaterials() as MergedMeshPhongMaterial<T>[],
     };
 }
 
-export interface MergedMeshData {
+export interface MergedMeshData<T extends Texture2D | TextureV2 = Texture2D> {
     geometry: PopBufferGeometry;
-    material: MergedMeshPhongMaterial[];
+    material: MergedMeshPhongMaterial<T>[];
 }
 
 export class PopMeshMergeManager {
     private _enabled: boolean = false;
-    checkMap: RefCountMap<string, MergedMeshData> = new RefCountMap(); // map to merged mesh;
+    checkMap: RefCountMap<string, MergedMeshData<any>> = new RefCountMap(); // map to merged mesh;
 
     constructor() {
         this.checkMap.onValueRemove = combine => {
@@ -54,8 +56,8 @@ export class PopMeshMergeManager {
         }
     }
 
-    private calculateKey(popMesh: PopMesh) {
-        function getSingleMatKey(m: MeshPhongMaterial) {
+    private calculateKey<T extends Texture2D | TextureV2>(popMesh: PopMesh<T>) {
+        function getSingleMatKey(m: MeshPhongMaterial<T>) {
             return [
                 m.side,
                 m.transparent,
@@ -80,7 +82,7 @@ export class PopMeshMergeManager {
         return key;
     }
 
-    private shouldMerge(mesh: PopMesh): boolean {
+    private shouldMerge<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): boolean {
         if (!mesh.scene) {
             return false;
         }
@@ -105,13 +107,13 @@ export class PopMeshMergeManager {
         return true;
     }
 
-    private hasAnyComponent(mesh: PopMesh): boolean {
+    private hasAnyComponent<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): boolean {
         let has = false;
         mesh.forEachMaterial(m => (has = has || m.getComponents().length > 0));
         return has;
     }
 
-    private hasPolygonOffset(mesh: PopMesh): boolean {
+    private hasPolygonOffset<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): boolean {
         let has = false;
         mesh.forEachMaterial(m => (has = has || m.polygonOffset));
         return has;
@@ -122,7 +124,7 @@ export class PopMeshMergeManager {
      * @param mesh PopMesh
      * @returns
      */
-    private checkMaterialsPolygonOffset(mesh: PopMesh) {
+    private checkMaterialsPolygonOffset<T extends Texture2D | TextureV2>(mesh: PopMesh<T>) {
         // every value must be the same as material[0]'s.
         const baseOffsetFactor = mesh.getMaterials()[0].polygonOffsetFactor;
         const baseOffsetUnits = mesh.getMaterials()[0].polygonOffsetUnits;
@@ -139,7 +141,7 @@ export class PopMeshMergeManager {
         return true;
     }
 
-    merge(mesh: PopMesh): Nullable<MergedMeshData> {
+    merge<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): Nullable<MergedMeshData<T>> {
         if (mesh.popMergeCacheKey !== null) {
             this.checkMap.delete(mesh.popMergeCacheKey);
             mesh.popMergeCacheKey = null;

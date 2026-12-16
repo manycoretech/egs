@@ -1,8 +1,15 @@
+import nx from '../../assets/env/nx.jpg.js';
+import ny from '../../assets/env/ny.jpg.js';
+import nz from '../../assets/env/nz.jpg.js';
+import px from '../../assets/env/px.jpg.js';
+import py from '../../assets/env/py.jpg.js';
+import pz from '../../assets/env/pz.jpg.js';
 import type { WebGLTextureUploadCtx, SamplerDescriptor } from './Texture.js';
 import { TextureV2 } from './TextureV2.js';
 import { ContentBridge } from '../../ContentAPI.js';
-import { TextureDimension, type TextureViewDimension, type TextureFormat, mipLevelSize, CUBE_FACES } from './types.js';
-import type { TypedArray } from '../../utils/Utils.js';
+import { TextureDimension, TextureViewDimension, TextureFormat, mipLevelSize, CUBE_FACES } from './types.js';
+import { singleton, type TypedArray } from '../../utils/Utils.js';
+import { _Math } from '../../math/Math.js';
 import { logger } from '../../utils/Logger.js';
 
 export type MipLevelSource = TypedArray;
@@ -19,10 +26,103 @@ function levelLayerIdentity(level: number, layer: number) {
     return (level << 16) | layer;
 }
 
+const defaultEnvUrls = [px, nx, py, ny, pz, nz];
+
+async function loadImage(url: string): Promise<HTMLImageElement> {
+    const img = document.createElement('img');
+    img.src = url;
+    await img.decode();
+    return img;
+}
+
+const defaultSourceTexture2D = singleton(() =>
+    new SourceTexture(
+        TextureDimension.D2,
+        TextureViewDimension.D2,
+        TextureFormat.Rgba8Unorm,
+        1,
+        1,
+        1,
+        false,
+        false,
+    ).setLevelData(new Uint8Array([233, 233, 233, 255]), 0),
+);
+
+const defaultSourceTextureCube = singleton(() => {
+    const tex = new SourceTexture(
+        TextureDimension.D2,
+        TextureViewDimension.Cube,
+        TextureFormat.Rgba8Unorm,
+        1,
+        1,
+        6,
+        false,
+        false,
+    ).configStorage(s => {
+        s.flipY = false;
+    });
+    const pixel = new Uint8Array([233, 233, 233, 255]);
+    for (let i = 0; i < 6; i++) {
+        tex.setLevelLayerData(pixel, 0, i);
+    }
+    return tex;
+});
+
+const defaultSourceTexture3D = singleton(() =>
+    new SourceTexture(
+        TextureDimension.D3,
+        TextureViewDimension.D3,
+        TextureFormat.Rgba8Unorm,
+        1,
+        1,
+        1,
+        false,
+        false,
+    ).setLevelData(new Uint8Array([233, 233, 233, 255]), 0),
+);
+
+const defaultSourceEnvMap = singleton(async (): Promise<SourceTexture> => {
+    const images = await Promise.all(defaultEnvUrls.map(loadImage));
+    const width = images[0].naturalWidth || images[0].width;
+    const height = images[0].naturalHeight || images[0].height;
+    const isPot = _Math.isPowerOfTwo(width) && _Math.isPowerOfTwo(height);
+    const tex = new SourceTexture(
+        TextureDimension.D2,
+        TextureViewDimension.Cube,
+        TextureFormat.Rgba8Unorm,
+        width,
+        height,
+        6,
+        isPot,
+        isPot,
+    ).configStorage(s => {
+        s.flipY = false;
+    });
+    for (let i = 0; i < 6; i++) {
+        tex.setLevelLayerData(images[i], 0, i);
+    }
+    return tex;
+});
+
 /**
  * SourceTexture is texture which contains cpu data.
  */
 export class SourceTexture extends TextureV2 {
+    static get default2D(): SourceTexture {
+        return defaultSourceTexture2D();
+    }
+
+    static get defaultCube(): SourceTexture {
+        return defaultSourceTextureCube();
+    }
+
+    static get default3D(): SourceTexture {
+        return defaultSourceTexture3D();
+    }
+
+    static get defaultEnvMap(): Promise<SourceTexture> {
+        return defaultSourceEnvMap();
+    }
     /**
      * @internal
      */
@@ -55,6 +155,9 @@ export class SourceTexture extends TextureV2 {
 
     getLevelLayerSource(level: number, layer?: number) {
         const levelData = this.source[level];
+        if (levelData == null) {
+            return undefined;
+        }
         if (Array.isArray(levelData)) {
             if (layer == null) {
                 logger.warn(`SourceTexture level[${level}] is layered, but layer not specified, use layer 0 instead.`);

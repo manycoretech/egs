@@ -7,7 +7,7 @@ import { ShaderBlockPool } from '../../renderer/shader/builders/ShaderBlockPool.
 import type { Object3D } from '../Object3D.js';
 import { lightProperty } from '../../ContentAPI.js';
 import { readonlyMath } from '../../math/Readonly.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import type { Deserializer, Serializer } from '../../utils/Serialization.js';
 import type { RenderAttachment } from '../../elements/textures/RenderTarget.js';
 
@@ -166,7 +166,7 @@ export abstract class SingleProjectShadow<C extends Camera3D> extends Shadow<Ren
         if (this.enabled) {
             return this.map!;
         } else {
-            return Texture2D.default as any;
+            return SourceTexture.default2D as any;
         }
     }
 }

@@ -299,8 +299,7 @@ export function cameraState() {
 export interface ContentAPI {
     maintainTheWorld?(scene?: Scene3D): void;
     setEnablePhysicalShading?(v: boolean): void;
-    init_default_texture?(t: Texture2D): void;
-    init_ltc?(ltc_1: Texture2D, ltc_2: Texture2D): void;
+    init_ltc?(ltc_1: Texture2D | SourceTexture, ltc_2: Texture2D | SourceTexture): void;
     beforeFrame?(v: Viewer): void;
     afterFrame?(): void;
 

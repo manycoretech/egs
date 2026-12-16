@@ -101,6 +101,7 @@ export {
 } from './ContentAPI.js';
 export type { ContentManagedAPI, ContentAPI, WorldRebuildConfig } from './ContentAPI.js';
 export { LegacySourceTexture } from './elements/textures/Texture.js';
+export { TextureV2 } from './elements/textures/TextureV2.js';
 export { textureCopyInfo, textureCopyFootprint, formatMeta, TextureSampleType } from './elements/textures/types.js';
 
 export { RenderInfo } from './utils/RenderInfo.js';

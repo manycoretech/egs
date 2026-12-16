@@ -5,7 +5,7 @@ import { ShaderInjectionTypes, type ShaderBuilder } from '../../../renderer/shad
 import { Blending, BlendingFactor, BlendingEquation } from '../../../utils/Constants.js';
 import { createShaderBlock } from '../../../renderer/shader/builders/ShaderBlock.js';
 import { ShaderBlockPool } from '../../../renderer/shader/builders/ShaderBlockPool.js';
-import { Texture2D } from '../../textures/Texture2D.js';
+import { SourceTexture } from '../../textures/SourceTexture.js';
 import { Matrix3 } from '../../../math/Matrix3.js';
 import { materialProperty } from '../../../ContentAPI.js';
 import type { Texture } from '../../textures/Texture.js';
@@ -24,7 +24,7 @@ export class DialuxLuminanceMaterial extends PassPointsMaterialBase {
     @materialProperty()
     private textureResolutionX = 128;
     @materialProperty()
-    hdr: Texture = Texture2D.default;
+    hdr: Texture = SourceTexture.default2D;
 
     className() {
         return 'DialuxLuminanceMaterial';
@@ -169,7 +169,7 @@ const dialux_table: Matrix3[] = [
 
 export class DialuxWhiteBalanceExposureMaterial extends PassQuadMaterialBase {
     @materialProperty()
-    hdr: Texture = Texture2D.default;
+    hdr: Texture = SourceTexture.default2D;
     @materialProperty()
     private dialuxWhiteBalanceMatrix = new Matrix3();
     _temperature = 5000;
@@ -226,7 +226,7 @@ export class DialuxWhiteBalanceExposureMaterial extends PassQuadMaterialBase {
 const luminanceThreshold = 1024 * 4;
 export class ExposedCopyMaterial extends PassQuadMaterialBase {
     @materialProperty()
-    tDiffuse: Texture = Texture2D.default;
+    tDiffuse: Texture = SourceTexture.default2D;
 
     className() {
         return 'ExposedCopyMaterial';
@@ -252,7 +252,7 @@ export class ExposedCopyMaterial extends PassQuadMaterialBase {
 
 export class HistogramComputeMaterial extends PassPointsMaterialBase {
     @materialProperty()
-    tDiffuse: Texture = Texture2D.default;
+    tDiffuse: Texture = SourceTexture.default2D;
     @materialProperty()
     sampleResolution = 128;
     @materialProperty()
@@ -326,7 +326,7 @@ export class HistogramComputeMaterial extends PassPointsMaterialBase {
 
 export class AvgLuminanceMaterial extends PassQuadMaterialBase {
     @materialProperty()
-    tDiffuse: Texture = Texture2D.default;
+    tDiffuse: Texture = SourceTexture.default2D;
     @materialProperty()
     clampedLuminanceThreshold = luminanceThreshold;
 
@@ -377,11 +377,11 @@ export class AvgLuminanceMaterial extends PassQuadMaterialBase {
 
 export class ExposedToneMappingMaterial extends PassQuadMaterialBase {
     @materialProperty()
-    tDiffuse: Texture = Texture2D.default;
+    tDiffuse: Texture = SourceTexture.default2D;
     @materialProperty()
     clampedLuminanceThreshold = luminanceThreshold;
     @materialProperty()
-    luminanceTexture: Texture = Texture2D.default;
+    luminanceTexture: Texture = SourceTexture.default2D;
     @materialProperty()
     keyMinuend = 1.3;
     @materialProperty()

@@ -303,7 +303,6 @@ const defaultTexture2D = singleton(() =>
 
 export class Texture2D extends LegacySourceTexture {
     static get default() {
-        initDefaultTexture();
         return defaultTexture2D();
     }
 
@@ -417,11 +416,3 @@ export type Texture2DLayerSource =
     | ImageData
     | ImageBitmap
     | TypedArray;
-
-let defaultTextureInitialized = false;
-export function initDefaultTexture() {
-    if (!defaultTextureInitialized) {
-        defaultTextureInitialized = true;
-        ContentBridge.init_default_texture(Texture2D.default);
-    }
-}

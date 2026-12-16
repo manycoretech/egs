@@ -11,7 +11,7 @@ import { ShaderBlockPool } from '../../renderer/shader/builders/ShaderBlockPool.
 import type { Light } from '../lights/Light.js';
 import type { WGLProgram } from '../../renderer/webgl/WGLProgram.js';
 import { CubeCamera } from '../cameras/CubeCamera.js';
-import { TextureCube } from '../../elements/textures/TextureCube.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import type { PointLight } from '../lights/PointLight.js';
 import { lightProperty } from '../../ContentAPI.js';
 import type { Deserializer, Serializer } from '../../utils/Serialization.js';
@@ -47,7 +47,7 @@ export class PointShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sh
 
     updateMapUniform(program: WGLProgram, mapName: string) {
         if (this.enabled) {
-            program.setTextureCube(mapName, this.getMapOrDefault() as any);
+            program.setTextureCube(mapName, this.getMapOrDefault());
         }
     }
 
@@ -63,7 +63,7 @@ export class PointShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sh
         if (this.enabled) {
             return this.map!;
         } else {
-            return TextureCube.default as any;
+            return SourceTexture.defaultCube as any;
         }
     }
     camera: CubeCamera;

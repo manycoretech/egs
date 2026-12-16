@@ -11,7 +11,6 @@ import { WGLCapabilities } from './WGLCapabilities.js';
 import type { Material } from '../../elements/materials/Material.js';
 import { logger } from '../../utils/Logger.js';
 import type { Nullable } from '../../utils/Utils.js';
-import type { TextureCube } from '../../elements/textures/TextureCube.js';
 
 const arrayCacheF32: Float32Array[] = [];
 let globalProgramId = 0;
@@ -218,11 +217,11 @@ export class WGLProgram {
         this.setTexture(name, texture);
     }
 
-    setArrayTextureCube(name: string, textures: TextureCube[]) {
+    setArrayTextureCube(name: string, textures: Texture[]) {
         this.setTextures(name, textures);
     }
 
-    setTextureCube(name: string, texture: TextureCube) {
+    setTextureCube(name: string, texture: Texture) {
         this.setTexture(name, texture);
     }
 

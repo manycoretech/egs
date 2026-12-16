@@ -11,6 +11,7 @@ import {
 } from '../ContentAPI.js';
 import type { BufferAttribute } from '../elements/attributes/BufferAttribute.js';
 import type { Texture } from '../elements/textures/Texture.js';
+import type { SourceTexture } from '../elements/textures/SourceTexture.js';
 import { Texture2D } from '../elements/textures/Texture2D.js';
 import { Texture3D } from '../elements/textures/Texture3D.js';
 import { TextureCube } from '../elements/textures/TextureCube.js';
@@ -67,14 +68,10 @@ class PreInitializedWASMBridge implements ContentAPI {
 
     private constructor() {}
 
-    defaultTexture: Texture2D;
-    ltc_1: Texture2D;
-    ltc_2: Texture2D;
-    init_default_texture(t: Texture2D) {
-        this.defaultTexture = t;
-    }
+    ltc_1: Texture2D | SourceTexture;
+    ltc_2: Texture2D | SourceTexture;
 
-    init_ltc(ltc_1: Texture2D, ltc_2: Texture2D) {
+    init_ltc(ltc_1: Texture2D | SourceTexture, ltc_2: Texture2D | SourceTexture) {
         this.ltc_1 = ltc_1;
         this.ltc_2 = ltc_2;
     }
@@ -169,9 +166,6 @@ class PreInitializedWASMBridge implements ContentAPI {
             this.rebuildScene(scene);
         });
 
-        if (this.defaultTexture) {
-            ContentBridge.init_default_texture(this.defaultTexture);
-        }
         if (this.ltc_1 && this.ltc_2) {
             ContentBridge.init_ltc(this.ltc_1, this.ltc_2);
         }

@@ -10,7 +10,8 @@ import { Cone } from '../../math/Cone.js';
 import { Quaternion } from '../../math/Quaternion.js';
 import { type Nullable, singleton } from '../../utils/Utils.js';
 import { Light } from './Light.js';
-import { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import { WatchedVector3 } from '../../math/WatchedVector3.js';
 import { ContentBridge, lightProperty, lightPropertyDeclare } from '../../ContentAPI.js';
 import type { Drawable } from '../drawables/Drawable.js';
@@ -119,13 +120,13 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
 
     private _textureIES_inner: Nullable<T> = null;
     @lightProperty()
-    protected _textureIES: T = Texture2D.default as any;
+    protected _textureIES: T = SourceTexture.default2D as any;
     get textureIES(): Nullable<T> {
         return this._textureIES_inner;
     }
     set textureIES(value: Nullable<T>) {
         this._textureIES_inner = value;
-        this._textureIES = value || (Texture2D.default as any);
+        this._textureIES = value || (SourceTexture.default2D as any);
     }
 
     isShadowNeedsUpdate = true;
@@ -337,8 +338,8 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
         return spotLightInclude;
     }
 
-    getIESMapOrDefault() {
-        return this.textureIES || Texture2D.default;
+    getIESMapOrDefault(): T {
+        return this.textureIES || (SourceTexture.default2D as any);
     }
 
     updateCone() {

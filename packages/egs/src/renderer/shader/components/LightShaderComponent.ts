@@ -281,7 +281,7 @@ ds ${this.directionalShadowLength} ss ${this.spotShadowLength} ps ${this.pointSh
         }
         if (this.hasPointShadow) {
             const textures = this.pointLights.map(l => l.shadow.getMapOrDefault());
-            program.setArrayTextureCube(`pointShadowMap[0]`, textures as any);
+            program.setArrayTextureCube(`pointShadowMap[0]`, textures);
         }
         if (this.pointLights.length > 0) {
             const textures = this.pointLights.map(l => l.getIESMapOrDefault());

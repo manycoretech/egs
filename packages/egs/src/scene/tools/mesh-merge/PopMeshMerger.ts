@@ -18,6 +18,8 @@ import { createDataTexture } from './DataTextureCreator.js';
 import { expandAttributeBySharedIndex, generateTransformedUVAttribute } from './GeometryProcess.js';
 import { DrawcallMerger, type MergeDrawcallSource } from './Merger.js';
 import type { IMetaBlock } from '../../../elements/geometries/containers/IPopBufferInfo.js';
+import type { Texture2D } from '../../../elements/textures/Texture2D.js';
+import type { TextureV2 } from '../../../elements/textures/TextureV2.js';
 
 function generateAccumulate(array: number[]): number[] {
     let countAcc = 0;
@@ -29,13 +31,17 @@ function generateAccumulate(array: number[]): number[] {
     return targetArray;
 }
 
-export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, PopBufferGeometry> {
-    downcastInputDrawable(input: Drawable): input is PopMesh {
-        return TypeAssert.isPopMesh(input);
+export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends DrawcallMerger<
+    PopMesh<T>,
+    MeshPhongMaterial<T>,
+    PopBufferGeometry
+> {
+    downcastInputDrawable(input: Drawable): input is PopMesh<T> {
+        return TypeAssert.isPopMesh<T>(input);
     }
 
-    downcastInputMaterial(input: Material): input is MeshPhongMaterial {
-        return TypeAssert.isMeshPhongMaterial(input);
+    downcastInputMaterial(input: Material): input is MeshPhongMaterial<T> {
+        return TypeAssert.isMeshPhongMaterial<T>(input);
     }
 
     downcastInputGeometry(input: GeometryBase): input is PopBufferGeometry {
@@ -47,7 +53,7 @@ export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, Po
         return inputs.length === 1;
     }
 
-    decideNextDrawcall(drawcall: MergeDrawcallSource<PopMesh, MeshPhongMaterial, PopBufferGeometry>): void {
+    decideNextDrawcall(drawcall: MergeDrawcallSource<PopMesh<T>, MeshPhongMaterial<T>, PopBufferGeometry>): void {
         if (this.mergeGroup.length === 0) {
             this.mergeGroup.push([]);
         }
@@ -67,14 +73,14 @@ export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, Po
 
     private textureCounter = 0;
     private modelBlockOffset = 0;
-    private workingMesh: Nullable<PopMesh> = null;
+    private workingMesh: Nullable<PopMesh<T>> = null;
     private newIndexAttribute: Nullable<Uint16Array | Uint32Array> = null;
     private newIndexFillOffset = 0;
     private mapIndexAttribute: Nullable<Float32Array> = null;
-    private resultMaterialArray: MergedMeshPhongMaterial[] = [];
+    private resultMaterialArray: MergedMeshPhongMaterial<T>[] = [];
     private resultGroups: BufferGroup[] = [];
     private resultBlocks: IMetaBlock[] = [];
-    private resultMesh: Nullable<PopMesh> = null;
+    private resultMesh: Nullable<PopMesh<T>> = null;
     private newGeometry: Nullable<PopBufferGeometry> = null;
 
     reset() {
@@ -93,14 +99,16 @@ export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, Po
     }
 
     // if the split result shows no effect, just return the origin mesh
-    earlyReturn(group: Array<Array<MergeDrawcallSource<PopMesh, MeshPhongMaterial, PopBufferGeometry>>>) {
+    earlyReturn(group: Array<Array<MergeDrawcallSource<PopMesh<T>, MeshPhongMaterial<T>, PopBufferGeometry>>>) {
         if (group.length === this.inputs[0].materials.length) {
             return true;
         }
         return false;
     }
 
-    mergeImpl(group: Array<MergeDrawcallSource<PopMesh, MeshPhongMaterial, PopBufferGeometry>>): Nullable<PopMesh> {
+    mergeImpl(
+        group: Array<MergeDrawcallSource<PopMesh<T>, MeshPhongMaterial<T>, PopBufferGeometry>>,
+    ): Nullable<PopMesh<T>> {
         const pivot = group[0];
 
         // merging the first group
@@ -134,7 +142,7 @@ export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, Po
             this.mapIndexAttribute = new Float32Array(this.newGeometry.position.count * 2);
         }
 
-        const resultMaterial = new MergedMeshPhongMaterial();
+        const resultMaterial = new MergedMeshPhongMaterial<T>();
         // do basic property copy
         resultMaterial.transparent = pivot.material.transparent;
         resultMaterial.side = pivot.material.side;
@@ -214,7 +222,7 @@ export class PopMeshMerger extends DrawcallMerger<PopMesh, MeshPhongMaterial, Po
 
     private createModelBlock(
         blockIndex: number,
-        group: Array<MergeDrawcallSource<PopMesh, MeshPhongMaterial, PopBufferGeometry>>,
+        group: Array<MergeDrawcallSource<PopMesh<T>, MeshPhongMaterial<T>, PopBufferGeometry>>,
     ): IMetaBlock {
         let vertexCount = 0;
         const inputGroups: Array<{ group: BufferGroup; groupIndex: number }> = [];
