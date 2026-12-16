@@ -37,6 +37,10 @@ export function createDefaultTextureCube() {
 }
 
 let defaultEnvMap: Promise<TextureCube> | undefined;
+
+/**
+ * @deprecated use `SourceTexture` instead
+ */
 export class TextureCube extends LegacySourceTexture {
     static get default() {
         return defaultTextureCube();

@@ -12,6 +12,9 @@ import type { CompressedPixelFormat } from '../../utils/Constants.js';
 import { _Math } from '../../math/Math.js';
 import { TextureDimension, TextureViewDimension } from './types.js';
 
+/**
+ * @deprecated use `SourceTexture` instead
+ */
 export class Texture2DCompressed extends LegacySourceTexture {
     className() {
         return 'Texture2DCompressed';

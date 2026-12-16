@@ -17,6 +17,9 @@ import { TextureDataType } from '../../utils/Constants.js';
 import { RendererBackend } from '../../renderer/IRenderer.js';
 import { TextureDimension, TextureViewDimension } from './types.js';
 
+/**
+ * @deprecated use `SourceTexture` instead
+ */
 export class Texture3D extends LegacySourceTexture {
     readonly is3d = true;
     source: TextureMipmapGroup<Texture3DLayer>;

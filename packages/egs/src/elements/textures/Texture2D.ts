@@ -301,6 +301,9 @@ const defaultTexture2D = singleton(() =>
     ),
 );
 
+/**
+ * @deprecated use `SourceTexture` instead
+ */
 export class Texture2D extends LegacySourceTexture {
     static get default() {
         return defaultTexture2D();
