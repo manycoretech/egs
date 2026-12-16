@@ -1,6 +1,6 @@
 {
   "name": "@qunhe/egs-texture-loader",
-  "version": "1.0.0-alpha.0",
+  "version": "1.0.0",
   "description": "EGS texture loader loader",
   "main": "index.js",
   "module": "index.js",
