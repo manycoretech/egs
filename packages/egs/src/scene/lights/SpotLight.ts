@@ -136,8 +136,7 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
     isShadowNeedsUpdate = true;
 
     @lightPropertyDeclare()
-    // will changed by setter/getter for up, defined blow.
-    private _up = new WatchedVector3(0, 0, 1);
+    protected override _up: WatchedVector3 = new WatchedVector3(0, 0, 1);
 
     /**
      * @internal
@@ -174,7 +173,7 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
         super(color, intensity);
         this.position.copy(Object3D.DefaultUp);
         this.up.set(0, 0, 1);
-        this._up.onChange = () => ContentBridge.lightSetProperty(this, 'up', this, this._up);
+        this._up.onChange = () => ContentBridge.lightSetProperty(this, '_up', this, this._up);
         this.distance = distance !== undefined ? distance : 50;
         this.angle = angle !== undefined ? angle : Math.PI / 3;
         this.penumbra = penumbra !== undefined ? penumbra : 0;
@@ -486,16 +485,3 @@ void getSpotDirectLightIrradiance(const in sampler2D spotIES, const in SpotLight
     }
 }
 `);
-
-Object.defineProperty(SpotLight.prototype, 'up', {
-    get() {
-        return this._up;
-    },
-    set(value) {
-        if (this._up) {
-            this._up.set(value.x, value.y, value.z);
-        }
-    },
-    enumerable: true,
-    configurable: true,
-});

@@ -178,6 +178,7 @@ const DEFAULT_VIEWER_CONFIG: IViewerConfig = {
             aoBias: 0.01,
             aoRadius: 0.5,
             aoIntensity: 1,
+            unitScale: 0.001,
             blurKernelRadius: 2,
             blurEdgeSharpness: 0.25,
         },

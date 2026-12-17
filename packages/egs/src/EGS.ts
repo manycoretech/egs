@@ -2,8 +2,8 @@
 import './check.js';
 import './Bridge/index.js';
 
-import * as shapeBuilderImport from './elements/geometries/builder/Index.js';
-import * as geomOperatorImport from './elements/geometries/operators/Index.js';
+import * as shapeBuilderImport from './elements/geometries/builder/index.js';
+import * as geomOperatorImport from './elements/geometries/operators/index.js';
 import { egsInitFinished } from './ContentAPI.js';
 export { Utils } from './utils/Utils.js';
 

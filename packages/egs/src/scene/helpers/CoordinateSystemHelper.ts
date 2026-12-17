@@ -11,7 +11,7 @@ import { TypeAssert } from '../tools/TypeAssert.js';
 import { Matrix4 } from '../../math/Matrix4.js';
 import type { Color } from '../../math/Color.js';
 import type { Material } from '../../elements/materials/Material.js';
-import { shape } from '../../elements/geometries/builder/Index.js';
+import { shape } from '../../elements/geometries/builder/index.js';
 import type { IRenderer } from '../../renderer/IRenderer.js';
 
 const ALPHABET_X = new Shape().fromJSON(

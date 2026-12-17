@@ -74,6 +74,7 @@ export class ForwardDispatcher extends MaterialDispatcher {
     planarShadowEnabled = false;
     planarShadowMaxGroundHeight = 0;
     planarShadowMaxGroundThickness = 0;
+    planarShadowUp = new Vector3(0, 1, 0);
     enableDynamicLights = false;
 
     constructor(
@@ -99,10 +100,34 @@ export class ForwardDispatcher extends MaterialDispatcher {
             return false;
         }
         const box = drawable.worldBoundingBox;
-        if (box.max.z > this.planarShadowMaxGroundHeight) {
+        if (box.isEmpty()) {
             return false;
         }
-        return box.getSize(tmpVec3).z <= this.planarShadowMaxGroundThickness;
+        const up = this.planarShadowUp;
+        let maxAlongUp = 0;
+        if (up.x !== 0) {
+            maxAlongUp += (up.x > 0 ? box.max.x : box.min.x) * up.x;
+        }
+        if (up.y !== 0) {
+            maxAlongUp += (up.y > 0 ? box.max.y : box.min.y) * up.y;
+        }
+        if (up.z !== 0) {
+            maxAlongUp += (up.z > 0 ? box.max.z : box.min.z) * up.z;
+        }
+        if (maxAlongUp > this.planarShadowMaxGroundHeight) {
+            return false;
+        }
+        let thicknessAlongUp = 0;
+        if (up.x !== 0) {
+            thicknessAlongUp += Math.abs(up.x) * (box.max.x - box.min.x);
+        }
+        if (up.y !== 0) {
+            thicknessAlongUp += Math.abs(up.y) * (box.max.y - box.min.y);
+        }
+        if (up.z !== 0) {
+            thicknessAlongUp += Math.abs(up.z) * (box.max.z - box.min.z);
+        }
+        return thicknessAlongUp <= this.planarShadowMaxGroundThickness;
     }
 
     dispatch(
@@ -245,8 +270,8 @@ export class ForwardDispatcher extends MaterialDispatcher {
 }
 
 export class PlanarShadowDispatcher extends MaterialShadingWithDynamicShapeDispatcher<PlanarShadowMaterial> {
-    private shadowPlane = new Plane(new Vector3(0, 0, 1), 0);
-    private lightDirection = new Vector3(0, 0, 1);
+    private shadowPlane = new Plane(new Vector3(0, 1, 0), 0);
+    private lightDirection = new Vector3(0, 1, 0);
     /**
      * @internal
      */
@@ -272,6 +297,13 @@ export class PlanarShadowDispatcher extends MaterialShadingWithDynamicShapeDispa
         p.setUniform('shadowMatrix', this.shadowMatrix);
     }
 
+    setUp(up: Vector3) {
+        this.shadowPlane.normal.copy(up);
+        this.lightDirection.copy(up);
+        this.updateShadowMatrix();
+        this.update();
+    }
+
     updateShadowMatrix() {
         const dot = this.shadowPlane.normal.dot(this.lightDirection);
         const a = this.shadowPlane.normal.x;
@@ -281,7 +313,7 @@ export class PlanarShadowDispatcher extends MaterialShadingWithDynamicShapeDispa
         const x = this.lightDirection.x;
         const y = this.lightDirection.y;
         const z = this.lightDirection.z;
-        this.shadowMatrix.set(
+        this.shadowMatrix = new Matrix4().set(
             dot - a * x,
             -b * x,
             -c * x,
@@ -401,6 +433,7 @@ export class ForwardPlugin extends PipelinePlugin {
     private planarShadowOrderIndependent = false;
     private planarShadowMaxGroundHeight = 50;
     private planarShadowMaxGroundThickness = 50;
+    private planarShadowUp = new Vector3(0, 0, 1);
     private planarShadowMaterial = new PlanarShadowMaterial();
     private planarShadowDispatcher = new PlanarShadowDispatcher(this.planarShadowMaterial);
     private planarShadowMixMaterial = new MixPlanarShadowMaterial();
@@ -430,6 +463,18 @@ export class ForwardPlugin extends PipelinePlugin {
         this.copyMaterial.transparent = false;
         this.blurXMaterial.direction = readonlyMath.vec2(1, 0);
         this.blurYMaterial.direction = readonlyMath.vec2(0, 1);
+        this.applyPlanarShadowUp(this.planarShadowUp);
+    }
+
+    private applyPlanarShadowUp(v: Vector3) {
+        this.planarShadowUp = v.lengthSq() <= 1e-12 ? new Vector3(0, 0, 1) : v.clone().normalize();
+        this.planarShadowDispatcher.setUp(this.planarShadowUp);
+        this.dispatcher.planarShadowUp.copy(this.planarShadowUp);
+        this.drivenCullingMaterial.planarShadowUp = this.planarShadowUp;
+        this.drivenCullingMaterial.planarShadowMatrix = this.planarShadowDispatcher.shadowMatrix;
+        this.drivenShadingMaterial.planarShadowUp = this.planarShadowUp;
+        this.drivenShadingMaterial.shadowMatrix = this.planarShadowDispatcher.shadowMatrix;
+        this.notifyChanged();
     }
 
     destroy() {
@@ -456,13 +501,13 @@ export class ForwardPlugin extends PipelinePlugin {
         /**
          * 1. user enabled and static frame is disabled.
          * 2. frame and camera is stable or fps > 30.
-         * 3. camera position z > 0.
+         * 3. camera position dot planarShadowUp > 0.
          */
         const planarShadowActive =
             this._planarShadowEnabled &&
             !this.staticFrameCacheEnabled &&
             ((isFrameStable && isCameraStable) || !effectConfig.isPerformanceSlow) &&
-            this.scene.adaptor.camera.getWorldPosition(tmpVec3).z > 0;
+            this.scene.adaptor.camera.getWorldPosition(tmpVec3).dot(this.planarShadowUp) > 0;
         // delay 500ms after active.
         this._planarShadowDelay = planarShadowActive && performance.now() - this.planarShadowLastActiveTime > 500;
         if (this._planarShadowEnabled && !this._planarShadowActive && planarShadowActive) {
@@ -554,6 +599,7 @@ export class ForwardPlugin extends PipelinePlugin {
                         PipelineFilters.planarShadowReceiver(
                             this.planarShadowMaxGroundHeight,
                             this.planarShadowMaxGroundThickness,
+                            this.planarShadowUp,
                         ),
                     ),
             );
@@ -569,7 +615,9 @@ export class ForwardPlugin extends PipelinePlugin {
                     );
                 })
                 .draw(
-                    filterBy(scene.default, () => PipelineFilters.planarShadowCaster(this.planarShadowMaxGroundHeight)),
+                    filterBy(scene.default, () =>
+                        PipelineFilters.planarShadowCaster(this.planarShadowMaxGroundHeight, this.planarShadowUp),
+                    ),
                 ),
         ]);
         const shadowComposePass = pass('planar_shadow_compose_pass')
@@ -589,6 +637,7 @@ export class ForwardPlugin extends PipelinePlugin {
                         PipelineFilters.planarShadowExclude(
                             this.planarShadowMaxGroundHeight,
                             this.planarShadowMaxGroundThickness,
+                            this.planarShadowUp,
                         ),
                     ),
             );
@@ -618,6 +667,7 @@ export class ForwardPlugin extends PipelinePlugin {
                 this.dispatcher.planarShadowEnabled = true;
                 this.dispatcher.planarShadowMaxGroundHeight = this.planarShadowMaxGroundHeight;
                 this.dispatcher.planarShadowMaxGroundThickness = this.planarShadowMaxGroundThickness;
+                this.dispatcher.planarShadowUp.copy(this.planarShadowUp);
                 this.dispatcher.update();
             })
             .use(renderer => scene.default().render(renderer.renderer, RenderObjectsType.Opaque))
@@ -680,7 +730,7 @@ export class ForwardPlugin extends PipelinePlugin {
             ...opaquePasses,
         ]);
         const planarShadowCaster = filterBy(scene.default, () =>
-            PipelineFilters.planarShadowCaster(this.planarShadowMaxGroundHeight),
+            PipelineFilters.planarShadowCaster(this.planarShadowMaxGroundHeight, this.planarShadowUp),
         );
         const shadowPass = pass('planar_shadow_pass')
             .setClearColor(new Vector4(1, 1, 1, 1))
@@ -1089,6 +1139,7 @@ export class ForwardPlugin extends PipelinePlugin {
         this.drivenShadingMaterial.outlineSolidColor = this.solidColor;
         this.drivenShadingMaterial.planarShadowMaxGroundHeight = this.planarShadowMaxGroundHeight;
         this.drivenShadingMaterial.planarShadowMaxGroundThickness = this.planarShadowMaxGroundThickness;
+        this.drivenShadingMaterial.planarShadowUp = this.planarShadowUp;
         this.drivenShadingMaterial.shadowMatrix = this.planarShadowDispatcher.shadowMatrix;
         this.drivenShadingMaterial.shadowIntensity = this.planarShadowMaterial.intensity;
     }
@@ -1097,6 +1148,7 @@ export class ForwardPlugin extends PipelinePlugin {
         this.drivenCullingMaterial.update(config);
         this.drivenCullingMaterial.planarShadowMaxGroundHeight = this.planarShadowMaxGroundHeight;
         this.drivenCullingMaterial.planarShadowMatrix = this.planarShadowDispatcher.shadowMatrix;
+        this.drivenCullingMaterial.planarShadowUp = this.planarShadowUp;
     }
 
     createConfig() {
@@ -1234,6 +1286,12 @@ export class ForwardPlugin extends PipelinePlugin {
                     get: () => this.planarShadowMaxGroundHeight,
                     set: (v: number) => {
                         this.planarShadowMaxGroundHeight = v;
+                    },
+                },
+                up: {
+                    get: () => this.planarShadowUp,
+                    set: (v: Vector3) => {
+                        this.applyPlanarShadowUp(v);
                     },
                 },
             },

@@ -8,8 +8,8 @@ import { BufferAttribute } from '../../elements/attributes/BufferAttribute.js';
 import { LineBasicMaterial } from '../../elements/materials/mesh/LineMaterial.js';
 import { MeshBasicMaterial } from '../../elements/materials/mesh/MeshBasicMaterial.js';
 import { Matrix4 } from '../../math/Matrix4.js';
-import { cone } from '../../elements/geometries/builder/Index.js';
-import { transform } from '../../elements/geometries/operators/Index.js';
+import { cone } from '../../elements/geometries/builder/index.js';
+import { transform } from '../../elements/geometries/operators/index.js';
 import type { Deserializer } from '../../utils/Serialization.js';
 
 /**

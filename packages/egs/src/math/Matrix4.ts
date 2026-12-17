@@ -10,6 +10,7 @@ import type { PickReadonly } from '../utils/Utils.js';
 let tmp1Vec3: Vector3;
 let tmp2Vec3: Vector3;
 let tmp3Vec3: Vector3;
+let tmp4Vec3: Vector3;
 let tmpMinVec3: Vector3;
 let tmpMaxVec3: Vector3;
 let tmpMat4: Matrix4;
@@ -389,6 +390,9 @@ export class Matrix4 {
         if (tmp3Vec3 === undefined) {
             tmp3Vec3 = new Vector3();
         }
+        if (tmp4Vec3 === undefined) {
+            tmp4Vec3 = new Vector3();
+        }
 
         tmp3Vec3.subVectors(eye, target);
         if (tmp3Vec3.lengthSq() === 0) {
@@ -397,17 +401,22 @@ export class Matrix4 {
         }
         tmp3Vec3.normalize();
 
-        tmp1Vec3.crossVectors(up, tmp3Vec3);
+        if (up.lengthSq() === 0) {
+            tmp4Vec3.set(0, 1, 0);
+        } else {
+            tmp4Vec3.copy(up).normalize();
+        }
 
-        if (tmp1Vec3.lengthSq() === 0) {
+        tmp1Vec3.crossVectors(tmp4Vec3, tmp3Vec3);
+
+        if (tmp1Vec3.lengthSq() <= 1e-12) {
             // up and z are parallel
-            if (Math.abs(up.z) === 1) {
-                tmp3Vec3.x += 0.0001;
+            if (Math.abs(tmp3Vec3.z) < 0.999) {
+                tmp4Vec3.set(0, 0, 1);
             } else {
-                tmp3Vec3.z += 0.0001;
+                tmp4Vec3.set(1, 0, 0);
             }
-            tmp3Vec3.normalize();
-            tmp1Vec3.crossVectors(up, tmp3Vec3);
+            tmp1Vec3.crossVectors(tmp4Vec3, tmp3Vec3);
         }
         tmp1Vec3.normalize();
 

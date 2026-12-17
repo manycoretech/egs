@@ -15,6 +15,7 @@ import type { Drawable } from '../scene/drawables/Drawable.js';
 import type { Scene3D } from '../scene/Scene3D.js';
 import type { Light } from '../scene/lights/Light.js';
 import type { Object3D } from '../scene/Object3D.js';
+import type { SpotShadowDistanceBounds } from '../math/Frustum.js';
 import type { ShadowMode, PipelineAPI, IPipelineFilter } from './PipelineAPI.js';
 
 let registeredPipelineContentAPI: PipelineAPI | undefined;
@@ -260,6 +261,15 @@ export const PipelineContentBridge: Required<PipelineAPI> = {
     drawcallListGetCameraClosestDistance(list: DrawableList, camera: Camera3D) {
         try {
             return registeredPipelineContentAPI?.drawcallListGetCameraClosestDistance?.(list, camera);
+        } catch (e) {
+            if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
+                throw e;
+            }
+        }
+    },
+    drawcallListGetSpotShadowDistanceBounds(list: DrawableList, camera: Camera3D, out: SpotShadowDistanceBounds) {
+        try {
+            return registeredPipelineContentAPI?.drawcallListGetSpotShadowDistanceBounds?.(list, camera, out);
         } catch (e) {
             if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
                 throw e;

@@ -100,11 +100,17 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
      * @remarks See {@link Group| Group } for information on manually grouping objects.
      */
     children: Object3D[] = [];
+    protected _up: Vector3 = Object3D.DefaultUp.clone();
     /**
      * This is used by the lookAt method, for example, to determine the orientation of the result.
      * Default is {@link Object3D.DefaultUp| DefaultUp }.
      */
-    up = Object3D.DefaultUp.clone();
+    get up(): Vector3 {
+        return this._up;
+    }
+    set up(v: Vector3) {
+        this._up.copy(v);
+    }
     /**
      * Record when this object's world matrix last updated.
      */

@@ -146,6 +146,7 @@ export interface DeprecatedPipelineConfig {
         aoBias: ConfigCell<number>;
         aoRadius: ConfigCell<number>;
         aoIntensity: ConfigCell<number>;
+        unitScale: ConfigCell<number>;
         blurKernelRadius: ConfigCell<number>;
         blurEdgeSharpness: ConfigCell<number>;
     };
@@ -156,6 +157,7 @@ export interface DeprecatedPipelineConfig {
         blurKernelRadius: ConfigCell<number>;
         maxGroundThickness: ConfigCell<number>;
         maxGroundHeight: ConfigCell<number>;
+        up: ConfigCell<Vector3>;
     };
     shadow: {
         enableTemporal: ConfigCell<boolean>;

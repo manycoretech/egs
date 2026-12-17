@@ -6,7 +6,7 @@ import { SkyMaterial } from '../../elements/materials/mesh/SkyMaterial.js';
 import { EnvMapMaterial } from '../../elements/materials/mesh/EnvMapMaterial.js';
 import type { Texture } from '../../elements/textures/Texture.js';
 import { logger } from '../../utils/Logger.js';
-import { sphere } from '../../elements/geometries/builder/Index.js';
+import { sphere } from '../../elements/geometries/builder/index.js';
 import type { IRenderer } from '../../renderer/IRenderer.js';
 import { Quad } from './Quad.js';
 import { CopyMaterial } from '../../elements/materials/quad/CopyMaterial.js';
@@ -165,7 +165,7 @@ export class BasicBackground implements Renderable {
     }
 }
 
-const BACKGROUND_DEFAULT_UP = new Vector3(0, 0, 1);
+const BACKGROUND_DEFAULT_UP = new Vector3(0, 1, 0);
 
 class MeshBackground<T extends BackgroundLikeMaterial> implements Renderable {
     protected box: Mesh;
@@ -186,7 +186,7 @@ class MeshBackground<T extends BackgroundLikeMaterial> implements Renderable {
     set up(up: Vector3) {
         if (!this.box.up.equals(up)) {
             this.material.up = up.cloneReadonly();
-            this.rotation.setFromUnitVectors(BACKGROUND_DEFAULT_UP, up);
+            this.rotation.setFromUnitVectors(up, BACKGROUND_DEFAULT_UP);
             this.material.quat = readonlyMath.vec4(this.rotation.x, this.rotation.y, this.rotation.z, this.rotation.w);
             this.box.up.copy(up);
         }

@@ -33,7 +33,7 @@ export class GroundMaterial extends SceneMaterial {
     groundIntensity = 1.5; // ground intensity
 
     @materialProperty()
-    gridGapSizeA = 500; // Tile A's gap size
+    gridGapSizeA = 0.5; // Tile A's gap size
     @materialProperty()
     offsetA = readonlyMath.vec2(0, 0); // Tile A's offset
     @materialProperty()
@@ -50,7 +50,7 @@ export class GroundMaterial extends SceneMaterial {
     }
 
     @materialProperty()
-    gridGapSizeB = 5000; // Tile B's gap size
+    gridGapSizeB = 5; // Tile B's gap size
     @materialProperty()
     offsetB = readonlyMath.vec2(0, 0); // Tile B's offset
     @materialProperty()
@@ -108,19 +108,19 @@ export class GroundMaterial extends SceneMaterial {
             .addUniform('groundRotation', WebGLShaderDataType.Vec4)
             .addGlobalUniform(BuiltInUniformTypes.cameraPosition)
             .addVarying(ShaderVaryingTypes.worldPosition)
-            .addVaryingCustom('depth', WebGLShaderDataType.Float)
-            .inject(ShaderInjectionTypes.vary_any, 'depth = gl_Position.z;')
             .addFragment(ShaderBlockPool.QuaternionFunctions)
             .addFragment(GroundFrag)
             .inject(
                 ShaderInjectionTypes.gl_FragColor,
                 `
             vec3 viewPosition = applyQuat(groundRotation, vWorldPosition);
-            vec4 gridA = vec4(colorA, grid(viewPosition, gridGapSizeA, offsetA, lineFactorA));
-            vec4 gridB = vec4(colorB, grid(viewPosition, gridGapSizeB, offsetB, lineFactorB));
-            vec4 grid = mixColorByOpacity(gridA, gridB);
-            vec4 res1 = mixColorByOpacity(grid, ground(viewPosition));
-            vec4 res2 = grid * grid.w + vec4(groundColor, 1.0) * (1.0 - grid.w);
+            vec3 localCameraPos = applyQuat(groundRotation, cameraPosition);
+            float worldDepth = max(length(vWorldPosition - cameraPosition), 0.000001);
+            vec4 gridA = vec4(colorA, grid(viewPosition, gridGapSizeA, offsetA, lineFactorA, localCameraPos.y, worldDepth));
+            vec4 gridB = vec4(colorB, grid(viewPosition, gridGapSizeB, offsetB, lineFactorB, localCameraPos.y, worldDepth));
+            vec4 gridColor = mixColorByOpacity(gridA, gridB);
+            vec4 res1 = mixColorByOpacity(gridColor, ground(viewPosition, gridGapSizeA, groundIntensity, localCameraPos.y, worldDepth));
+            vec4 res2 = gridColor * gridColor.w + vec4(groundColor, 1.0) * (1.0 - gridColor.w);
             gl_FragColor = res1 * (1.0 - groundColorEnabled) + res2 * groundColorEnabled;
             `,
             );
@@ -144,50 +144,53 @@ export class GroundMaterial extends SceneMaterial {
 }
 
 const GroundFrag = createShaderBlock(`
-const float TO_RADIANS = 3.141592657 / 180.;
-const float distanceOne = 2.0 * tan(45. * TO_RADIANS / 2.0);
-
-float grid(vec3 viewPosition, float gridGapSize, vec2 offset, float lineFactor) {
-    vec2 coord = viewPosition.xy + vec2(0.8 * gridGapSize);
-
-    float fogAngleFactor = abs(applyQuat(groundRotation, cameraPosition).z) / depth;
-
-    // Compute anti-aliased world-space grid lines
-    // lineFactor = 1 / (widthRate * devicePixelRatio)；pre-compute uniform , affect line width
-    vec2 grid = lineFactor * abs(fract(coord / gridGapSize) * gridGapSize - 0.8 * gridGapSize) / fwidth(coord);
-    float line = min(grid.x, grid.y);
-
-    float dense = sqrt(tan(45. / 500. * TO_RADIANS) * depth / (gridGapSize * fogAngleFactor)); // (0 - 1)
-
-    float fogPixelFactor = 1. - dense;
-    float fogFactor = fogPixelFactor;
-
+float grid(vec3 viewPosition, float gridGapSize, vec2 offset, float lineFactor, float localCameraHeight, float worldDepth) {
+    float safeGap = max(gridGapSize, 0.000001);
+    vec2 groundCoord = vec2(viewPosition.x, -viewPosition.z);
+    vec2 coord = groundCoord + offset + vec2(0.8 * safeGap);
+    float fogAngleFactor = max(abs(localCameraHeight) / worldDepth, 0.000001);
+    vec2 coordDeriv = max(fwidth(coord), vec2(0.00000001));
+    vec2 gridVal = lineFactor * abs(fract(coord / safeGap) * safeGap - 0.8 * safeGap) / coordDeriv;
+    float line = min(gridVal.x, gridVal.y);
+    float dense = sqrt(tan(45.0 / 500.0 * 3.14159265 / 180.0) * worldDepth / (safeGap * fogAngleFactor));
+    float fogFactor = 1.0 - dense;
     float weight = 1.0 - min(line, 1.0);
     return clamp(weight * fogFactor, 0.0, 1.0);
 }
-
-float rand(float n) {return fract(sin(n) * 43758.5453123);}
 
 float rand(vec2 n) {
     return fract(sin(dot(n, vec2(12.9898, 4.1414))) * 43758.5453);
 }
 
 float noise(vec2 p) {
-    vec2 ip = floor(p);
+    vec2 ip = mod(floor(p), 4096.0);
+    vec2 ip1 = mod(ip + vec2(1.0, 1.0), 4096.0);
     vec2 u = fract(p);
-
-    float res = mix(
-        mix(rand(ip),rand(ip+vec2(1.0,0.0)),u.x),
-        mix(rand(ip+vec2(0.0,1.0)),rand(ip+vec2(1.0,1.0)),u.x),
-        u.y);
-    return res;
+    u = u * u * (3.0 - 2.0 * u);
+    float a = rand(ip);
+    float b = rand(vec2(ip1.x, ip.y));
+    float c = rand(vec2(ip.x, ip1.y));
+    float d = rand(ip1);
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-vec4 ground(vec3 viewPosition) {
-    vec2 coord = viewPosition.xy * 0.2;
-    float opacity = 1.0 - smoothstep(300.0, 30000.0, depth);
-    float noise = 1.0 - noise(coord) * 0.5 * opacity;
-    return vec4(vec3(noise), opacity * 0.1 * groundIntensity * step(0.0, cameraPosition.z));
+vec4 ground(vec3 viewPosition, float gapSizeA, float intensity, float localCameraHeight, float worldDepth) {
+    float gridScale = max(gapSizeA, 0.000001) / 500.0;
+    float baseFreq = 0.2 / gridScale;
+    vec2 groundCoord = vec2(viewPosition.x, -viewPosition.z);
+    vec2 deriv = fwidth(groundCoord) * baseFreq;
+    float cellPerPx = max(max(deriv.x, deriv.y), 0.00000001);
+    float lod = clamp(-log2(cellPerPx * 2.0) / 3.0, 0.0, 6.0);
+    float lodFloor = floor(lod);
+    float lodFract = lod - lodFloor;
+    float freq0 = baseFreq * exp2(lodFloor * 3.0);
+    float freq1 = freq0 * 8.0;
+    float n = mix(noise(groundCoord * freq0), noise(groundCoord * freq1), lodFract);
+    float heightScale = clamp(abs(localCameraHeight) / 500.0, 0.000001, 1.0);
+    float fadeScale = min(gridScale, heightScale);
+    float opacity = 1.0 - smoothstep(300.0 * fadeScale, 30000.0 * fadeScale, worldDepth);
+    float grain = 1.0 - n * 0.5 * opacity;
+    return vec4(vec3(grain), opacity * 0.1 * intensity * step(0.0, localCameraHeight));
 }
 
 vec4 mixColorByOpacity(vec4 colorA, vec4 colorB) {

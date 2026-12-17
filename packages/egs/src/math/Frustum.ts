@@ -108,15 +108,15 @@ export class Frustum {
         planes[5].setComponents(me3 + me2, me7 + me6, me11 + me10, me15 + me14).normalize();
 
         const corners = this.corners;
-        const matrixInverse = new Matrix4().getInverse(m);
-        corners[0] = new Vector3(-1, -1, -1).applyMatrix4(matrixInverse);
-        corners[1] = new Vector3(1, -1, -1).applyMatrix4(matrixInverse);
-        corners[2] = new Vector3(1, -1, 1).applyMatrix4(matrixInverse);
-        corners[3] = new Vector3(-1, -1, 1).applyMatrix4(matrixInverse);
-        corners[4] = new Vector3(-1, 1, -1).applyMatrix4(matrixInverse);
-        corners[5] = new Vector3(1, 1, -1).applyMatrix4(matrixInverse);
-        corners[6] = new Vector3(1, 1, 1).applyMatrix4(matrixInverse);
-        corners[7] = new Vector3(-1, 1, 1).applyMatrix4(matrixInverse);
+        tmpInverseMat4.getInverse(m);
+        corners[0].set(-1, -1, -1).applyMatrix4(tmpInverseMat4);
+        corners[1].set(1, -1, -1).applyMatrix4(tmpInverseMat4);
+        corners[2].set(1, -1, 1).applyMatrix4(tmpInverseMat4);
+        corners[3].set(-1, -1, 1).applyMatrix4(tmpInverseMat4);
+        corners[4].set(-1, 1, -1).applyMatrix4(tmpInverseMat4);
+        corners[5].set(1, 1, -1).applyMatrix4(tmpInverseMat4);
+        corners[6].set(1, 1, 1).applyMatrix4(tmpInverseMat4);
+        corners[7].set(-1, 1, 1).applyMatrix4(tmpInverseMat4);
         return this;
     }
     /**
@@ -231,6 +231,421 @@ export class Frustum {
             near = Math.min(near, distance);
         });
         return Math.max(1, near);
+    }
+
+    /**
+     * Prepare zero-allocation pyramid depth query state from a perspective camera.
+     * @internal
+     */
+    preparePyramidDepthQuery(camera: PerspectiveCamera): void {
+        this.setFromMatrix(tmpMat4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const me = camera.matrixWorld._elements;
+        pyrCamX = me[12];
+        pyrCamY = me[13];
+        pyrCamZ = me[14];
+
+        let bx = me[8];
+        let by = me[9];
+        let bz = me[10];
+        const bLenSq = bx * bx + by * by + bz * bz;
+        if (bLenSq > 1e-24) {
+            const invLen = 1 / Math.sqrt(bLenSq);
+            bx *= invLen;
+            by *= invLen;
+            bz *= invLen;
+        } else {
+            bx = 0;
+            by = 0;
+            bz = 1;
+        }
+        pyrBackX = bx;
+        pyrBackY = by;
+        pyrBackZ = bz;
+        pyrAbsBackX = Math.abs(bx);
+        pyrAbsBackY = Math.abs(by);
+        pyrAbsBackZ = Math.abs(bz);
+
+        const corners = this.corners;
+        let minCos = Infinity;
+        for (let k = 0; k < 4; k++) {
+            const corner = corners[FAR_CORNER_INDICES[k]];
+            const dx = corner.x - pyrCamX;
+            const dy = corner.y - pyrCamY;
+            const dz = corner.z - pyrCamZ;
+            const lenSq = dx * dx + dy * dy + dz * dz;
+            if (lenSq > 1e-24) {
+                const invLen = 1 / Math.sqrt(lenSq);
+                const rdx = dx * invLen;
+                const rdy = dy * invLen;
+                const rdz = dz * invLen;
+                pyrRayDirX[k] = rdx;
+                pyrRayDirY[k] = rdy;
+                pyrRayDirZ[k] = rdz;
+                const cosVal = -(rdx * bx + rdy * by + rdz * bz);
+                pyrRayCos[k] = cosVal;
+                if (cosVal < minCos) {
+                    minCos = cosVal;
+                }
+            } else {
+                pyrRayDirX[k] = 0;
+                pyrRayDirY[k] = 0;
+                pyrRayDirZ[k] = 0;
+                pyrRayCos[k] = 0;
+                minCos = 0;
+            }
+        }
+
+        if (minCos > 1e-4 && Number.isFinite(minCos)) {
+            const c = Math.max(0, Math.min(1, minCos - 1e-5));
+            pyrConeCosSq = c * c;
+            pyrConeSin = Math.sqrt(Math.max(0, 1 - pyrConeCosSq));
+            pyrHasValidCone = true;
+        } else {
+            pyrConeCosSq = 0;
+            pyrConeSin = 1;
+            pyrHasValidCone = false;
+        }
+    }
+
+    /**
+     * Tier 1: O(1) conservative sphere rejection against behind-camera half-space and enclosing cone.
+     * @internal
+     */
+    isSphereOutsidePreparedPyramid(sphere: Sphere): boolean {
+        const radius = sphere.radius;
+        const center = sphere.center;
+        if (
+            !Number.isFinite(radius) ||
+            radius < 0 ||
+            !Number.isFinite(center.x) ||
+            !Number.isFinite(center.y) ||
+            !Number.isFinite(center.z)
+        ) {
+            return false;
+        }
+        const vx = center.x - pyrCamX;
+        const vy = center.y - pyrCamY;
+        const vz = center.z - pyrCamZ;
+        const centerDepth = -(vx * pyrBackX + vy * pyrBackY + vz * pyrBackZ);
+        if (centerDepth + radius <= 0) {
+            return true;
+        }
+        if (pyrHasValidCone) {
+            const vLenSq = vx * vx + vy * vy + vz * vz;
+            const perpSq = Math.max(0, vLenSq - centerDepth * centerDepth);
+            const rhs = radius + centerDepth * pyrConeSin;
+            if (pyrConeCosSq * perpSq > rhs * rhs) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Tier 2 (branch-and-bound) + Tier 3 (O(1) p/n-vertex inside fast path) + exact scalar 12-edge clip & 4-ray slab.
+     * Zero heap allocations.
+     * @internal
+     */
+    accumulateBoxInPreparedPyramid(box: Box3, isCaster: boolean, out: SpotShadowDistanceBounds): void {
+        const x0 = box.min.x;
+        const y0 = box.min.y;
+        const z0 = box.min.z;
+        const x1 = box.max.x;
+        const y1 = box.max.y;
+        const z1 = box.max.z;
+        if (x1 < x0 || y1 < y0 || z1 < z0) {
+            return;
+        }
+
+        // Tier 2: O(1) unclipped AABB depth bounds along cameraBackward
+        const cx = 0.5 * x0 + 0.5 * x1;
+        const cy = 0.5 * y0 + 0.5 * y1;
+        const cz = 0.5 * z0 + 0.5 * z1;
+        const hx = 0.5 * x1 - 0.5 * x0;
+        const hy = 0.5 * y1 - 0.5 * y0;
+        const hz = 0.5 * z1 - 0.5 * z0;
+
+        const centerDepth = (pyrCamX - cx) * pyrBackX + (pyrCamY - cy) * pyrBackY + (pyrCamZ - cz) * pyrBackZ;
+        const depthRadius = hx * pyrAbsBackX + hy * pyrAbsBackY + hz * pyrAbsBackZ;
+
+        const boxMaxDepth = centerDepth + depthRadius;
+        if (!(boxMaxDepth > 0)) {
+            return;
+        }
+        const rawMinDepth = centerDepth - depthRadius;
+        const boxMinDepth = rawMinDepth > 0 ? rawMinDepth : 0;
+
+        if (!isCaster) {
+            if (boxMaxDepth <= out.sceneMax) {
+                return;
+            }
+        } else if (boxMinDepth >= out.casterMin && boxMaxDepth <= out.sceneMax) {
+            return;
+        }
+
+        // Tier 3: 4 side-plane p-vertex / n-vertex test
+        const planes = this.planes;
+        let fullyInside = true;
+        for (let j = 0; j < 4; j++) {
+            const p = planes[j];
+            const nx = p.normal.x;
+            const ny = p.normal.y;
+            const nz = p.normal.z;
+            const px = nx >= 0 ? x1 : x0;
+            const py = ny >= 0 ? y1 : y0;
+            const pz = nz >= 0 ? z1 : z0;
+            const pDist = px * nx + py * ny + pz * nz + p.constant;
+            if (!(pDist >= 0)) {
+                return;
+            }
+            if (fullyInside) {
+                const nDist =
+                    (nx >= 0 ? x0 : x1) * nx + (ny >= 0 ? y0 : y1) * ny + (nz >= 0 ? z0 : z1) * nz + p.constant;
+                if (nDist < 0) {
+                    fullyInside = false;
+                }
+            }
+        }
+
+        if (fullyInside) {
+            if (boxMaxDepth > out.sceneMax) {
+                out.sceneMax = boxMaxDepth;
+            }
+            if (isCaster && boxMinDepth < out.casterMin) {
+                out.casterMin = boxMinDepth;
+            }
+            return;
+        }
+
+        // Rare boundary-straddling fallback: scalar 12-edge clip + 4-ray slab + apex test
+        pyrLocalMin = Infinity;
+        pyrLocalMax = -Infinity;
+
+        if (pyrCamX >= x0 && pyrCamX <= x1 && pyrCamY >= y0 && pyrCamY <= y1 && pyrCamZ >= z0 && pyrCamZ <= z1) {
+            pyrLocalMin = 0;
+        }
+
+        clipEdgePrepared(planes, x0, y0, z0, x1, y0, z0);
+        clipEdgePrepared(planes, x0, y1, z0, x1, y1, z0);
+        clipEdgePrepared(planes, x0, y0, z1, x1, y0, z1);
+        clipEdgePrepared(planes, x0, y1, z1, x1, y1, z1);
+
+        clipEdgePrepared(planes, x0, y0, z0, x0, y1, z0);
+        clipEdgePrepared(planes, x1, y0, z0, x1, y1, z0);
+        clipEdgePrepared(planes, x0, y0, z1, x0, y1, z1);
+        clipEdgePrepared(planes, x1, y0, z1, x1, y1, z1);
+
+        clipEdgePrepared(planes, x0, y0, z0, x0, y0, z1);
+        clipEdgePrepared(planes, x1, y0, z0, x1, y0, z1);
+        clipEdgePrepared(planes, x0, y1, z0, x0, y1, z1);
+        clipEdgePrepared(planes, x1, y1, z0, x1, y1, z1);
+
+        for (let k = 0; k < 4; k++) {
+            const cosVal = pyrRayCos[k];
+            if (!(cosVal > 0)) {
+                continue;
+            }
+            const rdx = pyrRayDirX[k];
+            const rdy = pyrRayDirY[k];
+            const rdz = pyrRayDirZ[k];
+
+            let tEnter = 0;
+            let tExit = Infinity;
+
+            // X slab
+            if (Math.abs(rdx) < 1e-12) {
+                if (pyrCamX < x0 || pyrCamX > x1) {
+                    continue;
+                }
+            } else {
+                const invD = 1 / rdx;
+                let t1 = (x0 - pyrCamX) * invD;
+                let t2 = (x1 - pyrCamX) * invD;
+                if (t1 > t2) {
+                    const tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tEnter) {
+                    tEnter = t1;
+                }
+                if (t2 < tExit) {
+                    tExit = t2;
+                }
+                if (tEnter > tExit) {
+                    continue;
+                }
+            }
+
+            // Y slab
+            if (Math.abs(rdy) < 1e-12) {
+                if (pyrCamY < y0 || pyrCamY > y1) {
+                    continue;
+                }
+            } else {
+                const invD = 1 / rdy;
+                let t1 = (y0 - pyrCamY) * invD;
+                let t2 = (y1 - pyrCamY) * invD;
+                if (t1 > t2) {
+                    const tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tEnter) {
+                    tEnter = t1;
+                }
+                if (t2 < tExit) {
+                    tExit = t2;
+                }
+                if (tEnter > tExit) {
+                    continue;
+                }
+            }
+
+            // Z slab
+            if (Math.abs(rdz) < 1e-12) {
+                if (pyrCamZ < z0 || pyrCamZ > z1) {
+                    continue;
+                }
+            } else {
+                const invD = 1 / rdz;
+                let t1 = (z0 - pyrCamZ) * invD;
+                let t2 = (z1 - pyrCamZ) * invD;
+                if (t1 > t2) {
+                    const tmp = t1;
+                    t1 = t2;
+                    t2 = tmp;
+                }
+                if (t1 > tEnter) {
+                    tEnter = t1;
+                }
+                if (t2 < tExit) {
+                    tExit = t2;
+                }
+                if (tEnter > tExit) {
+                    continue;
+                }
+            }
+
+            const d1 = tExit * cosVal;
+            if (d1 > 0) {
+                const d0 = tEnter > 0 ? tEnter * cosVal : 0;
+                if (d1 > pyrLocalMax) {
+                    pyrLocalMax = d1;
+                }
+                if (d0 < pyrLocalMin) {
+                    pyrLocalMin = d0;
+                }
+            }
+        }
+
+        if (pyrLocalMax > 0) {
+            if (pyrLocalMax > out.sceneMax) {
+                out.sceneMax = pyrLocalMax;
+            }
+            if (isCaster && pyrLocalMin < out.casterMin) {
+                out.casterMin = pyrLocalMin;
+            }
+        }
+    }
+
+    /**
+     * Compute the exact view-depth interval `[min, max]` of `AABB ∩ InfinitePyramid` across all provided boxes.
+     * Returns `null` if no box intersects the infinite pyramid in front of the camera.
+     */
+    getCameraDistanceRangeFromBoxes(camera: PerspectiveCamera, boxes: Box3[]): { min: number; max: number } | null {
+        this.preparePyramidDepthQuery(camera);
+        pyrRangeScratch.casterMin = Infinity;
+        pyrRangeScratch.sceneMax = -Infinity;
+        for (let i = 0, l = boxes.length; i < l; i++) {
+            this.accumulateBoxInPreparedPyramid(boxes[i], true, pyrRangeScratch);
+        }
+        if (pyrRangeScratch.sceneMax > 0 && Number.isFinite(pyrRangeScratch.casterMin)) {
+            return { min: pyrRangeScratch.casterMin, max: pyrRangeScratch.sceneMax };
+        }
+        return null;
+    }
+}
+
+export interface SpotShadowDistanceBounds {
+    casterMin: number;
+    sceneMax: number;
+}
+
+const FAR_CORNER_INDICES = [2, 3, 6, 7];
+const tmpInverseMat4 = new Matrix4();
+const pyrRayDirX = new Float64Array(4);
+const pyrRayDirY = new Float64Array(4);
+const pyrRayDirZ = new Float64Array(4);
+const pyrRayCos = new Float64Array(4);
+let pyrCamX = 0;
+let pyrCamY = 0;
+let pyrCamZ = 0;
+let pyrBackX = 0;
+let pyrBackY = 0;
+let pyrBackZ = 1;
+let pyrAbsBackX = 0;
+let pyrAbsBackY = 0;
+let pyrAbsBackZ = 1;
+let pyrConeCosSq = 0;
+let pyrConeSin = 1;
+let pyrHasValidCone = false;
+let pyrLocalMin = Infinity;
+let pyrLocalMax = -Infinity;
+const pyrRangeScratch: SpotShadowDistanceBounds = { casterMin: Infinity, sceneMax: -Infinity };
+
+function clipEdgePrepared(
+    planes: Plane[],
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+): void {
+    let t0 = 0;
+    let t1 = 1;
+
+    for (let j = 0; j < 4; j++) {
+        const p = planes[j];
+        const da = p.normal.x * ax + p.normal.y * ay + p.normal.z * az + p.constant;
+        const db = p.normal.x * bx + p.normal.y * by + p.normal.z * bz + p.constant;
+        if (Number.isNaN(da) || Number.isNaN(db) || (da < 0 && db < 0)) {
+            return;
+        }
+        if (da >= 0 && db >= 0) {
+            continue;
+        }
+        const tCross = da / (da - db);
+        if (da < 0) {
+            if (tCross > t0) {
+                t0 = tCross;
+            }
+        } else {
+            if (tCross < t1) {
+                t1 = tCross;
+            }
+        }
+        if (t0 > t1) {
+            return;
+        }
+    }
+
+    const depthA = (pyrCamX - ax) * pyrBackX + (pyrCamY - ay) * pyrBackY + (pyrCamZ - az) * pyrBackZ;
+    const depthB = (pyrCamX - bx) * pyrBackX + (pyrCamY - by) * pyrBackY + (pyrCamZ - bz) * pyrBackZ;
+    const delta = depthB - depthA;
+    const d0 = depthA + delta * t0;
+    const d1 = depthA + delta * t1;
+    const lo = d0 <= d1 ? d0 : d1;
+    const hi = d0 <= d1 ? d1 : d0;
+    if (hi > 0) {
+        if (hi > pyrLocalMax) {
+            pyrLocalMax = hi;
+        }
+        const loClamped = lo > 0 ? lo : 0;
+        if (loClamped < pyrLocalMin) {
+            pyrLocalMin = loClamped;
+        }
     }
 }
 

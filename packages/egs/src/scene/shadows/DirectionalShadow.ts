@@ -43,8 +43,8 @@ export class DirectionalShadow extends SingleProjectShadow<OrthographicCamera> {
         this.shadowRenderSize = other.shadowRenderSize;
     }
 
-    updateCameraAndShadowMatrices(light: DirectionalLight) {
-        super.updateCameraAndShadowMatrices(light);
+    updateCameraAndShadowMatrices(light: DirectionalLight, jitterSize: number = 0) {
+        super.updateCameraAndShadowMatrices(light, jitterSize);
         this.shadowRenderSize = new Vector2(this.camera.right - this.camera.left, this.camera.top - this.camera.bottom);
         this.shadowCameraNear = this.camera.near;
         this.shadowCameraFar = this.camera.far;

@@ -46,6 +46,7 @@ export class AOPlugin extends PipelinePlugin {
 
     constructor(scene: SceneAdaptorDispatcher, renderer: RendererAdaptor) {
         super(scene, renderer);
+        this.aoPassMaterial.unitScale = 0.001;
         this.depthMaterial.depthPacking = DepthPackingStrategies.RGBADepthPacking;
         this.depthDispatcher = new MaterialShadingWithDynamicShapeDispatcher(this.depthMaterial);
     }
@@ -169,6 +170,12 @@ export class AOPlugin extends PipelinePlugin {
                 get: () => this.aoPassMaterial.intensity,
                 set: (v: number) => {
                     this.aoPassMaterial.intensity = v;
+                },
+            },
+            unitScale: {
+                get: () => this.aoPassMaterial.unitScale,
+                set: (v: number) => {
+                    this.aoPassMaterial.unitScale = v;
                 },
             },
         };

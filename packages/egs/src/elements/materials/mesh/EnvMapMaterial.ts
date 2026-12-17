@@ -67,8 +67,8 @@ export class EnvMapMaterial extends BackgroundLikeMaterial {
                 `
             vec3 direction = normalize( applyQuat(backgroundRotation, vWorldPosition) );
             vec2 sampleUV;
-            sampleUV.y = (asin( clamp( direction.z, - 1.0, 1.0 ) ) + verticalRotation) * RECIPROCAL_PI + 0.5;
-            sampleUV.x = (atan( direction.y, direction.x ) + horizonRotation) * RECIPROCAL_PI2 + 0.5;
+            sampleUV.y = (asin( clamp( direction.y, - 1.0, 1.0 ) ) + verticalRotation) * RECIPROCAL_PI + 0.5;
+            sampleUV.x = (atan( -direction.z, direction.x ) + horizonRotation) * RECIPROCAL_PI2 + 0.5;
             ${this.reverseVertical ? 'sampleUV.y = 1.0 - sampleUV.y;' : ''}
             ${this.reverseHorizon ? '' : 'sampleUV.x = 1.0 - sampleUV.x;'}
             vec4 texColor = texture2D( tEquirect, sampleUV );

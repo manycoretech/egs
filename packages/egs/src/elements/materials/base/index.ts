@@ -21,7 +21,7 @@ export abstract class JsNoImplMaterial extends Material {
 
 export abstract class BackgroundLikeMaterial extends Material {
     @materialProperty()
-    up: ReadonlyVector3 = readonlyMath.vec3(0, 0, 1);
+    up: ReadonlyVector3 = readonlyMath.vec3(0, 1, 0);
     @materialProperty()
     quat: ReadonlyVector4 = readonlyMath.vec4(0, 0, 0, 1);
 

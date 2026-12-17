@@ -6,7 +6,6 @@ import { DrawcallListClassifyList, type ProjectedDrawcallList } from '../../scen
 import { PipelinePlugin, type PipelineContext, type DrivenCullingConfig } from './PipelinePlugin.js';
 import type { HashKeyBuilder } from '../../utils/HashKeyBuilder.js';
 import type { RenderGraph } from '../../rendergraph/RenderGraph.js';
-import { Shadow } from '../../scene/shadows/Shadow.js';
 import type { SceneAdaptorDispatcher } from '../SceneAdaptor.js';
 import type { RendererAdaptor } from '../RendererAdaptor.js';
 import { DrivenCullingMaterial } from '../../elements/materials/driven/DrivenCullingMaterial.js';
@@ -40,6 +39,8 @@ export class ShadowMapPlugin extends PipelinePlugin {
 
     constructor(scene: SceneAdaptorDispatcher, renderer: RendererAdaptor) {
         super(scene, renderer);
+        this.scene.enableTemporalShadow = false;
+        this.scene.shadowJitterSize = 100;
         this.depthDispatcher = new MaterialShadingWithDynamicShapeDispatcher(new MeshDepthMaterial());
         this.drivenShadingMaterial.shadingMode = DrivenShadingMode.DepthShading;
     }
@@ -175,7 +176,10 @@ export class ShadowMapPlugin extends PipelinePlugin {
                 .useDriven(this.drivenCullingMaterial)
                 .useIfAndDisableClear(scene.isDirectionalShadowRequireUpdate(i), r => {
                     const l = scene.adaptor.scene.shaderComponentRegistry.light.getNthShadowDirectionalLight(i);
-                    drawcallList = scene.adaptor.getDirectionalShadowMapCasterUnfiltered(l);
+                    drawcallList = scene.adaptor.getDirectionalShadowMapCasterUnfiltered(
+                        l,
+                        scene.activeShadowJitterSize,
+                    );
                     drawcallList.useOnce = false;
                     drawcallList.render(r.renderer, undefined, PipelineFilters.isDrawCallShadowMapCaster());
                 });
@@ -207,7 +211,7 @@ export class ShadowMapPlugin extends PipelinePlugin {
                 .useDriven(this.drivenCullingMaterial)
                 .useIfAndDisableClear(scene.isSpotShadowRequireUpdate(i), r => {
                     const l = scene.adaptor.scene.shaderComponentRegistry.light.getNthShadowSpotLight(i);
-                    drawcallList = scene.adaptor.getSpotShadowMapCasterUnfiltered(l);
+                    drawcallList = scene.adaptor.getSpotShadowMapCasterUnfiltered(l, scene.activeShadowJitterSize);
                     drawcallList.useOnce = false;
                     drawcallList.render(r.renderer, undefined, PipelineFilters.isDrawCallShadowMapCaster());
                 });
@@ -277,15 +281,15 @@ export class ShadowMapPlugin extends PipelinePlugin {
                 },
             },
             enableTemporal: {
-                get: () => Shadow.ENABLE_TEMPORAL_EFFECT,
+                get: () => this.scene.enableTemporalShadow,
                 set: (v: boolean) => {
-                    Shadow.ENABLE_TEMPORAL_EFFECT = v;
+                    this.scene.enableTemporalShadow = v;
                 },
             },
             targetJitterSize: {
-                get: () => Shadow.JITTER_SIZE,
+                get: () => this.scene.shadowJitterSize,
                 set: (v: number) => {
-                    Shadow.JITTER_SIZE = v;
+                    this.scene.shadowJitterSize = v;
                 },
             },
         };

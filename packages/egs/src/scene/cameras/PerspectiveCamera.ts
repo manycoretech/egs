@@ -1,5 +1,7 @@
 import { Camera3D, type CameraView } from './Camera3D.js';
+import { Object3D } from '../Object3D.js';
 import { _Math } from '../../math/Math.js';
+import { WatchedVector3 } from '../../math/WatchedVector3.js';
 import type { Nullable } from '../../utils/Utils.js';
 import type { Serializer, Deserializer } from '../../utils/Serialization.js';
 import type { Vector2 } from '../../math/Vector2.js';
@@ -22,6 +24,12 @@ export class PerspectiveCamera extends Camera3D {
      * The type of this Object3D.
      */
     type = 'PerspectiveCamera';
+    protected override _up: WatchedVector3 = new WatchedVector3(
+        Object3D.DefaultUp.x,
+        Object3D.DefaultUp.y,
+        Object3D.DefaultUp.z,
+    );
+
     @cameraState()
     private _isTwoPointPerspectiveViewEnabled = false;
     /**
@@ -42,10 +50,33 @@ export class PerspectiveCamera extends Camera3D {
     updateMatrixWorld(force?: boolean) {
         super.updateMatrixWorld(force);
         if (this._isTwoPointPerspectiveViewEnabled) {
-            this.matrixWorld._elements[4] = 0;
-            this.matrixWorld._elements[5] = 0;
-            this.matrixWorld._elements[6] = 1;
-            this.matrixWorld._elements[7] = 0;
+            const te = this.matrixWorld._elements;
+            let ux = this._up.x;
+            let uy = this._up.y;
+            let uz = this._up.z;
+            const lenSq = ux * ux + uy * uy + uz * uz;
+            if (lenSq <= 1e-12) {
+                ux = 0;
+                uy = 1;
+                uz = 0;
+            } else {
+                const invLen = 1 / Math.sqrt(lenSq);
+                ux *= invLen;
+                uy *= invLen;
+                uz *= invLen;
+            }
+            const bx = te[8];
+            const by = te[9];
+            const bz = te[10];
+            const cx = uy * bz - uz * by;
+            const cy = uz * bx - ux * bz;
+            const cz = ux * by - uy * bx;
+            if (cx * cx + cy * cy + cz * cz > 1e-8) {
+                te[4] = ux;
+                te[5] = uy;
+                te[6] = uz;
+                te[7] = 0;
+            }
         }
         this.matrixWorldInverse.getInverse(this.matrixWorld);
     }
@@ -155,6 +186,13 @@ export class PerspectiveCamera extends Camera3D {
 
     constructor(fov?: number, aspect?: number, near?: number, far?: number) {
         super();
+        this._up.onChange = () => {
+            if (this._isTwoPointPerspectiveViewEnabled) {
+                this.setMatrixDirty();
+                this.notifyCameraChanged();
+            }
+            ContentBridge.cameraSyncData(this);
+        };
         ContentBridge.cameraInit(this);
         this.fov = fov !== undefined ? fov : 50;
         this.zoom = 1;

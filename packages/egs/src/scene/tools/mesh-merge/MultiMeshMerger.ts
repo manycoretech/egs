@@ -6,7 +6,7 @@ import type { BufferGeometry } from '../../../elements/geometries/containers/Buf
 import type { Material } from '../../../elements/materials/Material.js';
 import type { GeometryBase } from '../../../elements/geometries/containers/GeometryBase.js';
 import { logger } from '../../../utils/Logger.js';
-import { mergeBufferGeometries } from '../../../elements/geometries/operators/Index.js';
+import { mergeBufferGeometries } from '../../../elements/geometries/operators/index.js';
 
 export class MultiMeshMerger extends DrawcallMerger<Mesh, Material, BufferGeometry> {
     downcastInputDrawable(input: Drawable): input is Mesh {

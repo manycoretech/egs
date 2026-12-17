@@ -18,6 +18,9 @@ import { lightProperty } from '../../ContentAPI.js';
 import { Vector2 } from '../../math/Vector2.js';
 import type { TextureV2 } from '../../elements/textures/TextureV2.js';
 import type { Texture2D } from '../../elements/textures/Texture2D.js';
+import type { SpotShadowDistanceBounds } from '../../math/Frustum.js';
+
+const spotShadowBoundsScratch: SpotShadowDistanceBounds = { casterMin: Infinity, sceneMax: -1 };
 
 export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends SingleProjectShadow<PerspectiveCamera> {
     customNear: number;
@@ -40,6 +43,7 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
         this.camera.up = new Vector3(0, 0, 1);
         this.camera.near = 1;
         this.camera.far = 10000;
+        this.camera.updateProjectionMatrix();
         this.customNear = 300;
         this.customFar = 10000;
     }
@@ -70,7 +74,22 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
         builder.addFragmentCustom(getCustomFrag(false)).addFragment(ShaderBlockPool.InverseTransformDirection);
     }
 
-    updateSpotNearFar(fullList: DrawableList, light: SpotLight<T>) {
+    private syncTargetForRotationMode(light: SpotLight<T>) {
+        if (light.isRotationModeOn) {
+            light.updateWorldMatrix(true, false);
+            // Multiply by 2000 to avoid excessive jitter
+            light.target.position
+                .setFromMatrixPosition(light.matrixWorld)
+                .sub(light.getDirection().multiplyScalar(2000));
+        }
+    }
+
+    updateCamera(light: SpotLight<T>, jitterSize: number = 0) {
+        this.syncTargetForRotationMode(light);
+        super.updateCamera(light, jitterSize);
+    }
+
+    updateSpotNearFar(fullList: DrawableList, light: SpotLight<T>, sceneList?: DrawableList, jitterSize: number = 0) {
         if (!this.enabled) {
             return;
         }
@@ -82,43 +101,42 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
             camera.aspect = aspect;
             camera.updateProjectionMatrix();
         }
-        // calculate by ourself
+
         if (this.isAutoComputeNearFar) {
-            this.camera.near = fullList.getCameraClosestDistance(camera);
+            light.updateWorldMatrix(true, false);
+            this.updateCamera(light, 0);
+
+            const scanList = sceneList ?? fullList;
+            const bounds = scanList.getSpotShadowDistanceBounds(camera, spotShadowBoundsScratch);
+            const maxScene = bounds.sceneMax;
+            if (maxScene > 0) {
+                const refScale = light.distance > 0 ? Math.min(maxScene, light.distance * 1.5) : maxScene;
+                const minNear = Math.max(1e-4, Math.min(1, refScale * 1e-4));
+                this.camera.near = bounds.casterMin < Infinity ? Math.max(minNear, bounds.casterMin) : minNear;
+                const maxSpan = light.distance > 0 ? light.distance * 1.5 : Math.max(this.customFar * 3, 30000);
+                this.camera.far = Math.max(
+                    this.camera.near + minNear * 10,
+                    Math.min(maxScene, this.camera.near + maxSpan),
+                );
+            } else {
+                const fallbackFar = light.distance > 0 ? light.distance : this.customFar;
+                const minNear = Math.max(1e-4, Math.min(1, fallbackFar * 1e-4));
+                this.camera.near = minNear;
+                this.camera.far = Math.max(minNear * 11, fallbackFar);
+            }
         } else {
             this.camera.near = this.customNear;
-        }
-
-        // calculate by ourself
-        if (this.isAutoComputeNearFar) {
-            const angle = Math.acos(this.camera.matrixWorld._elements[10]) + (this.camera.fov * Math.PI) / 180 / 2;
-            let dis =
-                (Math.cos((this.camera.fov * Math.PI) / 180 / 2) * this.camera.matrixWorld._elements[14]) /
-                Math.cos(angle);
-            if (dis < this.camera.near) {
-                dis = this.camera.near + 30000;
-            }
-            this.camera.far = Math.min(dis, this.camera.near + 30000);
-        } else {
             this.camera.far = Math.max(this.camera.near + 1, this.customFar);
         }
 
         this.camera.updateProjectionMatrix();
         // we update the camera info here, separate from the light uniform, since
         // we have to get the scene data first to do the cull work
-        this.updateCameraAndShadowMatrices(light);
+        this.updateCameraAndShadowMatrices(light, jitterSize);
     }
 
-    updateCameraAndShadowMatrices(light: SpotLight<T>) {
-        // Update light.target by rotation if isRotationModeOn is true.
-        if (light.isRotationModeOn) {
-            light.updateWorldMatrix(true, false);
-            // Multiply by 2000 to avoid excessive jitter
-            light.target.position
-                .setFromMatrixPosition(light.matrixWorld)
-                .sub(light.getDirection().multiplyScalar(2000));
-        }
-        super.updateCameraAndShadowMatrices(light);
+    updateCameraAndShadowMatrices(light: SpotLight<T>, jitterSize: number = 0) {
+        super.updateCameraAndShadowMatrices(light, jitterSize);
 
         const c = this.camera;
         const w = Math.tan(c.fov / (2 * _Math.RAD2DEG)) * 2;

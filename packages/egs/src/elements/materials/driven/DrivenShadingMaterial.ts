@@ -2,6 +2,7 @@ import { materialProperty } from '../../../ContentAPI.js';
 import { Color } from '../../../math/Color.js';
 import { DrivenMaterial } from './DrivenMaterial.js';
 import { Matrix4 } from '../../../math/Matrix4.js';
+import { Vector3 } from '../../../math/Vector3.js';
 import { DepthPackingStrategies } from '../mesh/MeshDepthMaterial.js';
 
 export enum DrivenShadingMode {
@@ -57,4 +58,6 @@ export class DrivenShadingMaterial extends DrivenMaterial {
     shadowMatrix: Matrix4 = new Matrix4();
     @materialProperty()
     shadowIntensity = 0.5;
+    @materialProperty()
+    planarShadowUp: Vector3 = new Vector3(0, 1, 0);
 }

@@ -14,7 +14,7 @@ import {
 } from '../../fx/PipelineAPI.js';
 import type { PerspectiveCamera } from '../cameras/PerspectiveCamera.js';
 import type { Box3 } from '../../math/Box3.js';
-import { Frustum } from '../../math/Frustum.js';
+import { Frustum, type SpotShadowDistanceBounds } from '../../math/Frustum.js';
 import { ContentBridge } from '../../ContentAPI.js';
 import type { PopMesh } from '../drawables/PopMesh.js';
 import type { InstanceMesh } from '../drawables/InstanceMesh.js';
@@ -226,6 +226,8 @@ export class ProjectedDrawcallList implements Renderable {
 }
 
 let popRefreshId = 0;
+const scratchFrustum = new Frustum();
+const scratchSpotShadowBounds: SpotShadowDistanceBounds = { casterMin: Infinity, sceneMax: -1 };
 
 let windowHeight = window.innerHeight;
 window.addEventListener('resize', function (_) {
@@ -356,6 +358,35 @@ export class DrawableList {
             });
             return new Frustum().getCameraClosestDistanceFromBoxes(camera, boxes);
         }
+    }
+
+    /**
+     * Zero-allocation single-pass `[casterMin, sceneMax]` computation for `SpotShadow.isAutoComputeNearFar`.
+     * Writes results into `out` (or a shared module-level scratch object if omitted).
+     */
+    getSpotShadowDistanceBounds(
+        camera: PerspectiveCamera,
+        out: SpotShadowDistanceBounds = scratchSpotShadowBounds,
+    ): SpotShadowDistanceBounds {
+        out.casterMin = Infinity;
+        out.sceneMax = -1;
+        if (PipelineContentAPIForRenderingAndFilteringEnabled()) {
+            ContentBridge.sceneNodeSyncMatrix(camera);
+            PipelineContentBridge.drawcallListGetSpotShadowDistanceBounds(this, camera, out);
+        } else {
+            scratchFrustum.preparePyramidDepthQuery(camera);
+            for (let i = 0, list = this.list, l = list.length; i < l; i++) {
+                const object = list[i];
+                if (!TypeAssert.isMesh(object)) {
+                    continue;
+                }
+                if (scratchFrustum.isSphereOutsidePreparedPyramid(object.worldBoundingSphere)) {
+                    continue;
+                }
+                scratchFrustum.accumulateBoxInPreparedPyramid(object.worldBoundingBox, object.castShadow, out);
+            }
+        }
+        return out;
     }
 }
 

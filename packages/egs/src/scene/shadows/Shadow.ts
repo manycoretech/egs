@@ -22,8 +22,11 @@ export abstract class Shadow<M> {
 
     destroy() {}
 
+    /** @deprecated Managed per-pipeline via ShadowMapPlugin / viewer.config.effects.shadow instead. */
     static _IN_TEMPORAL = false;
+    /** @deprecated Managed per-pipeline via ShadowMapPlugin / viewer.config.effects.shadow instead. */
     static ENABLE_TEMPORAL_EFFECT = false;
+    /** @deprecated Managed per-pipeline via ShadowMapPlugin / viewer.config.effects.shadow instead. */
     static JITTER_SIZE = 100;
 
     readonly isShadow = true;
@@ -108,30 +111,30 @@ export abstract class SingleProjectShadow<C extends Camera3D> extends Shadow<Ren
     @lightProperty()
     protected matrix = new Matrix4();
 
-    updateCameraAndShadowMatrices(light: TargetLight) {
+    updateCameraAndShadowMatrices(light: TargetLight, jitterSize: number = 0) {
         light.updateWorldMatrix(true, false);
-        this.updateCamera(light);
+        this.updateCamera(light, jitterSize);
         this.updateShadowMatrix();
     }
 
-    updateCamera(light: TargetLight) {
+    updateCamera(light: TargetLight, jitterSize: number = 0) {
         if (!this.enabled) {
             return;
         }
         const shadowCamera = this.camera;
         light.getWorldPosition(shadowCamera.position);
 
-        if (Shadow._IN_TEMPORAL && Shadow.ENABLE_TEMPORAL_EFFECT) {
+        if (jitterSize > 0) {
             const randx = Math.random() - 0.5;
             const randy = Math.random() - 0.5;
             shadowCamera.position.x +=
-                Shadow.JITTER_SIZE *
+                jitterSize *
                 (randx * shadowCamera.matrixWorld._elements[0] + randy * shadowCamera.matrixWorld._elements[4]);
             shadowCamera.position.y +=
-                Shadow.JITTER_SIZE *
+                jitterSize *
                 (randx * shadowCamera.matrixWorld._elements[1] + randy * shadowCamera.matrixWorld._elements[5]);
             shadowCamera.position.z +=
-                Shadow.JITTER_SIZE *
+                jitterSize *
                 (randx * shadowCamera.matrixWorld._elements[2] + randy * shadowCamera.matrixWorld._elements[6]);
         }
         shadowCamera.lookAt(light.target.position);

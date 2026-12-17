@@ -1,9 +1,24 @@
 # EGS 发布说明 Release Notes
 
-## DEV
+## 1.2.106
 
 1. 优化
-    - 标记废弃旧材质类型
+    - 标记废弃旧材质与旧贴图类型
+    - 补全 `Object3D` 子类的 `type` 与 `className` 定义
+    - 将 `Background` 与 `Ground` 内部几何及 Shader 的默认基准 `UP` 调整为 `+Y`
+    - 将 `PlanarShadow` 底层默认 `up` 设为 `+Y`，`Forward.planarShadow`（及 `effects.planarShadow`）新增独立 `up` 配置（由 `ForwardPlugin` 初始化为 `+Z`），支持任意 `up` 方向下的平面阴影投射与地面接收判定
+    - 将 `Ground` / `GroundMaterial` 底层默认尺寸调整为米级（`size = 1000`、`gridGapSizeA = 0.5`、`gridGapSizeB = 5`），由 `BackgroundPlugin` 初始化为毫米级以保持兼容
+    - 将 `SSAOPassMaterial` 硬编码的毫米缩放改为可配置 `unitScale` 属性（底层默认 `1.0` 米，由 `AOPlugin` 初始化为 `0.001` 并在 `AO.unitScale` / `effects.ao.unitScale` 暴露）
+    - 将时序阴影抖动状态重构为按 `PostPipeline` 隔离的管线级实例状态，废弃 `Shadow` 静态属性 `_IN_TEMPORAL`、`ENABLE_TEMPORAL_EFFECT` 与 `JITTER_SIZE`（请改用 `ShadowMap` / `viewer.config.effects.shadow` 配置）
+2. 修复
+    - 修复材质构造时泛型贴图类型的自动推导问题
+    - 修复任意 `up` 方向下背景（天空、预烘焙 `SkyMap`、全景图、渐变）与地面网格的朝向异常
+    - 修复正交相机下地面网格衰减异常、网格 `offset` 偏移未生效及米级小尺度场景下地面噪点过大的问题
+    - 修复 `EnvMapIBLShaderComponent` 在 `Equirec` 全景采样模式下的水平方位角镜像反转问题
+    - 修复 `SpotShadow.isAutoComputeNearFar` 硬编码 `z = 0` 平面及毫米级近远裁面常量导致 `+Y` / 米级小尺度场景阴影截断与失真的问题
+    - 修复 `Object3D.up` 遮蔽 `SpotLight.up` 导致修改聚光灯 `up` 无法触发 WASM 同步的问题，并补齐 `WatchedVector3.copy` 变更通知
+    - 修复 `Matrix4.lookAt` 在零向量或非单位共线 `up` 下的退化问题
+    - 修复 `PerspectiveCamera.isTwoPointPerspectiveViewEnabled` 硬编码 `+Z` 轴的问题，改为动态跟随相机 `up` 方向
 
 ## 1.2.105
 

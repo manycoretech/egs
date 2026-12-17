@@ -234,19 +234,14 @@ export class RenderProxyManager {
         this.isProxyChanged = this.isProxyChanged || changed;
     }
 
-    private isCachedDrawableListDirty(isUseProxy: boolean) {
-        return (
-            this.drawableListAllCache === undefined ||
-            this.isLastBatchUseProxy !== isUseProxy ||
-            this.scene.anyDrawableChanged ||
-            this.isProxyChanged
-        );
-    }
-
     cleanDrawableListCache() {
-        if (this.drawableListAllCache) {
-            this.drawableListAllCache.destroy();
-            this.drawableListAllCache = undefined;
+        if (this.drawableListOriginCache) {
+            this.drawableListOriginCache.destroy();
+            this.drawableListOriginCache = undefined;
+        }
+        if (this.drawableListProxiedCache) {
+            this.drawableListProxiedCache.destroy();
+            this.drawableListProxiedCache = undefined;
         }
         if (this.overlayDrawableListCache) {
             this.overlayDrawableListCache.destroy();
@@ -254,32 +249,38 @@ export class RenderProxyManager {
         }
     }
 
-    private isLastBatchUseProxy = true;
-    private drawableListAllCache?: DrawableList;
+    private drawableListOriginCache?: DrawableList;
+    private drawableListProxiedCache?: DrawableList;
     generateDrawableList(isUseProxy: boolean): DrawableList {
-        if (!this.isCachedDrawableListDirty(isUseProxy)) {
-            return this.drawableListAllCache!;
+        if (this.scene.anyDrawableChanged || this.isProxyChanged) {
+            this.cleanDrawableListCache();
+            this.isProxyChanged = false;
         }
-        this.cleanDrawableListCache();
-        this.drawableListAllCache = new DrawableList();
+        const cached = isUseProxy ? this.drawableListProxiedCache : this.drawableListOriginCache;
+        if (cached !== undefined) {
+            return cached;
+        }
+        const list = new DrawableList();
+        if (isUseProxy) {
+            this.drawableListProxiedCache = list;
+        } else {
+            this.drawableListOriginCache = list;
+        }
         if (PipelineContentAPIForRenderingAndFilteringEnabled()) {
-            PipelineContentBridge.drawableListCreateFromScene(this.drawableListAllCache, this.scene, isUseProxy);
+            PipelineContentBridge.drawableListCreateFromScene(list, this.scene, isUseProxy);
         }
 
-        this.isLastBatchUseProxy = isUseProxy;
-        this.isProxyChanged = false;
-
-        const extractor = extractorCreator(this.drawableListAllCache);
+        const extractor = extractorCreator(list);
         if (isUseProxy) {
             // batch = free + proxyed
             this.allFreeRenderables.forEach(extractor);
-            this.instancePool.generateDrawableList(this.drawableListAllCache);
-            this.meshMergePool.generateDrawableList(this.drawableListAllCache);
+            this.instancePool.generateDrawableList(list);
+            this.meshMergePool.generateDrawableList(list);
         } else {
             this.allRenderables.forEach(extractor);
         }
 
-        return this.drawableListAllCache;
+        return list;
     }
 
     private overlayDrawableListCache?: DrawableList;

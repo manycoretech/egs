@@ -12,6 +12,7 @@ export {
 } from './fx/plugins/Forward.js';
 export { ShadowMode, PipelineFilters } from './fx/PipelineAPI.js';
 export type { PipelineAPI, IPipelineFilter } from './fx/PipelineAPI.js';
+export type { SpotShadowDistanceBounds } from './math/Frustum.js';
 export { EncodeDispatcher } from './fx/plugins/Outline.js';
 export {
     RenderObjectsType,

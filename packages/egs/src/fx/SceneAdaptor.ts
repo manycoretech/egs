@@ -6,7 +6,6 @@ import { type ProjectedDrawcallList, DrawcallListClassifyList } from '../scene/t
 import type { Nullable } from '../utils/Utils.js';
 import type { RendererAdaptor } from './RendererAdaptor.js';
 import type { PassExecuteCtx } from '../rendergraph/nodes/PassNode.js';
-import { Shadow } from '../scene/shadows/Shadow.js';
 import { PipelineFilters } from './PipelineAPI.js';
 import type { ResizeFN } from '../rendergraph/nodes/utils.js';
 import type { Texture2D } from '../elements/textures/Texture2D.js';
@@ -14,6 +13,17 @@ import type { TextureV2 } from '../elements/textures/TextureV2.js';
 
 export class SceneAdaptorDispatcher {
     adaptor: SceneAdaptor;
+    inTemporalShadow = false;
+    enableTemporalShadow = false;
+    shadowJitterSize = 0.1;
+
+    get isTemporalShadowActive(): boolean {
+        return this.inTemporalShadow && this.enableTemporalShadow;
+    }
+
+    get activeShadowJitterSize(): number {
+        return this.isTemporalShadowActive ? this.shadowJitterSize : 0;
+    }
 
     setAdaptor(a: SceneAdaptor) {
         this.adaptor = a;
@@ -61,7 +71,7 @@ export class SceneAdaptorDispatcher {
             return (
                 l.isShadowNeedsUpdate ||
                 this.adaptor.scene.isShadowMapNeedsUpdate ||
-                (Shadow._IN_TEMPORAL && Shadow.ENABLE_TEMPORAL_EFFECT) ||
+                this.isTemporalShadowActive ||
                 !l.shadow.map ||
                 l.shadow.map.isDestroyed()
             );
@@ -78,7 +88,7 @@ export class SceneAdaptorDispatcher {
     renderDirectionalShadow(i: number, useProxy: boolean) {
         return (renderer: RendererAdaptor) => {
             const l = this.adaptor.scene.shaderComponentRegistry.light.getNthShadowDirectionalLight(i);
-            renderer.render(this.adaptor.getDirectionalShadowMapCaster(l, useProxy));
+            renderer.render(this.adaptor.getDirectionalShadowMapCaster(l, useProxy, this.activeShadowJitterSize));
         };
     }
 
@@ -108,7 +118,7 @@ export class SceneAdaptorDispatcher {
             return (
                 l.isShadowNeedsUpdate ||
                 this.adaptor.scene.isShadowMapNeedsUpdate ||
-                (Shadow._IN_TEMPORAL && Shadow.ENABLE_TEMPORAL_EFFECT) ||
+                this.isTemporalShadowActive ||
                 !l.shadow.map ||
                 l.shadow.map.isDestroyed()
             );
@@ -125,7 +135,7 @@ export class SceneAdaptorDispatcher {
     renderSpotShadow(i: number, useProxy: boolean) {
         return (renderer: RendererAdaptor) => {
             const l = this.adaptor.scene.shaderComponentRegistry.light.getNthShadowSpotLight(i);
-            renderer.render(this.adaptor.getSpotShadowMapCaster(l, useProxy));
+            renderer.render(this.adaptor.getSpotShadowMapCaster(l, useProxy, this.activeShadowJitterSize));
         };
     }
 
@@ -157,7 +167,7 @@ export class SceneAdaptorDispatcher {
             return (
                 l.isShadowNeedsUpdate ||
                 this.adaptor.scene.isShadowMapNeedsUpdate ||
-                (Shadow._IN_TEMPORAL && Shadow.ENABLE_TEMPORAL_EFFECT) ||
+                this.isTemporalShadowActive ||
                 !l.shadow.map ||
                 l.shadow.map.isDestroyed()
             );
@@ -264,10 +274,10 @@ export class SceneAdaptor {
         return this.cachedOverlay;
     }
 
-    getDirectionalShadowMapCaster = (light: DirectionalLight, useProxy: boolean) => {
+    getDirectionalShadowMapCaster = (light: DirectionalLight, useProxy: boolean, jitterSize: number = 0) => {
         const shadow = light.shadow;
         const camera = shadow.camera;
-        shadow.updateCameraAndShadowMatrices(light);
+        shadow.updateCameraAndShadowMatrices(light, jitterSize);
         camera.culler.update(camera);
 
         const full = useProxy ? this.proxied : this.origin;
@@ -275,49 +285,55 @@ export class SceneAdaptor {
         return caster.project(camera, false, undefined, DrawcallListClassifyList.opaque);
     };
 
-    getDirectionalShadowMapCasterUnfiltered = (light: DirectionalLight) => {
+    getDirectionalShadowMapCasterUnfiltered = (light: DirectionalLight, jitterSize: number = 0) => {
         const shadow = light.shadow;
         const camera = shadow.camera;
-        shadow.updateCameraAndShadowMatrices(light);
+        shadow.updateCameraAndShadowMatrices(light, jitterSize);
         camera.culler.update(camera);
 
         return this.proxied.project(camera, false, undefined, DrawcallListClassifyList.opaque, false);
     };
 
-    getSpotShadowMapCaster = <T extends Texture2D | TextureV2 = Texture2D>(light: SpotLight<T>, useProxy: boolean) => {
+    getSpotShadowMapCaster = <T extends Texture2D | TextureV2 = Texture2D>(
+        light: SpotLight<T>,
+        useProxy: boolean,
+        jitterSize: number = 0,
+    ) => {
         const shadow = light.shadow;
         const camera = shadow.camera;
         shadow.updateCamera(light);
-        camera.culler.update(camera);
         light.updateCone();
 
-        const shadowList = (useProxy ? this.proxied : this.origin)
-            .filter(() => PipelineFilters.isDrawableShadowMapCaster())
-            .filter(() => PipelineFilters.isInsideCone(light.cone));
-        shadow.updateSpotNearFar(shadowList, light);
+        const sourceList = useProxy ? this.proxied : this.origin;
+        const casterList = sourceList.filter(() => PipelineFilters.isDrawableShadowMapCaster());
+        const shadowList = casterList.filter(() => PipelineFilters.isInsideCone(light.cone));
+        casterList.destroy();
+        shadow.updateSpotNearFar(shadowList, light, sourceList, jitterSize);
+        camera.culler.update(camera);
         shadow.updateShadowMatrix();
 
         // culling is in light's culler
-        return shadowList.project(camera, false, undefined, DrawcallListClassifyList.opaque);
-    };
-
-    getSpotShadowMapCasterUnfiltered = <T extends Texture2D | TextureV2 = Texture2D>(light: SpotLight<T>) => {
-        const shadow = light.shadow;
-        const camera = shadow.camera;
-        shadow.updateCamera(light);
-        camera.culler.update(camera);
-        light.updateCone();
-
-        // use origin list to update shadow near/far
-        const shadowList = this.origin
-            .filter(() => PipelineFilters.isDrawableShadowMapCaster())
-            .filter(() => PipelineFilters.isInsideCone(light.cone));
-        shadow.updateSpotNearFar(shadowList, light);
-        shadow.updateShadowMatrix();
+        const projected = shadowList.project(camera, false, undefined, DrawcallListClassifyList.opaque);
         shadowList.destroy();
+        return projected;
+    };
+
+    getSpotShadowMapCasterUnfiltered = <T extends Texture2D | TextureV2 = Texture2D>(
+        light: SpotLight<T>,
+        jitterSize: number = 0,
+    ) => {
+        const shadow = light.shadow;
+        const camera = shadow.camera;
+        shadow.updateCamera(light);
+        light.updateCone();
+
+        const sourceList = this.proxied;
+        shadow.updateSpotNearFar(sourceList, light, sourceList, jitterSize);
+        camera.culler.update(camera);
+        shadow.updateShadowMatrix();
 
         // culling is in light's culler
-        return this.proxied.project(camera, false, undefined, DrawcallListClassifyList.opaque, false);
+        return sourceList.project(camera, false, undefined, DrawcallListClassifyList.opaque, false);
     };
 
     destroy() {

@@ -11,6 +11,7 @@ import type { Drawable } from '../scene/drawables/Drawable.js';
 import type { Scene3D } from '../scene/Scene3D.js';
 import type { Light } from '../scene/lights/Light.js';
 import type { Object3D } from '../scene/Object3D.js';
+import type { SpotShadowDistanceBounds } from '../math/Frustum.js';
 import type { ShadowMode, PipelineAPI, IPipelineFilter } from './PipelineAPI.js';
 
 let registeredPipelineContentAPI: PipelineAPI | undefined;

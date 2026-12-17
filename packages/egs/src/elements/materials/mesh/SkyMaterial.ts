@@ -121,7 +121,7 @@ export class SkyMaterial extends BackgroundLikeMaterial {
                     vec3 skyColor = vec3(0.0);
                     vec3 direction = normalize(vWorldPosition - cameraPos);
                     float longitude = atan(direction.z, direction.x); // Calculate the longitude angle
-                    float latitude = asin(direction.y); // Calculate the latitude angle
+                    float latitude = asin(clamp(direction.y, -1.0, 1.0)); // Calculate the latitude angle
                     vec2 uv = vec2(
                         (longitude + pi) / (2.0 * pi), // Normalize longitude to range [0, 1]
                         (latitude + halfPI) / pi // Normalize latitude to range [0, 1]
@@ -186,7 +186,7 @@ export class PreSkyMapMaterial extends PassQuadMaterialBase {
     @materialProperty()
     mieDirectionalG = 0.8;
     @materialProperty()
-    up: ReadonlyVector3 = readonlyMath.vec3(0, 0, 1);
+    up: ReadonlyVector3 = readonlyMath.vec3(0, 1, 0);
 
     className() {
         return 'PreSkyMapMaterial';
@@ -239,11 +239,12 @@ export class PreSkyMapMaterial extends PassQuadMaterialBase {
 }
 
 const SkyVray = `
-    vSunDirection = normalize(sunPosition);
+    vec3 rotatedSunPos = rotateFromYUp(sunPosition, backgroundUp);
+    vSunDirection = normalize(rotatedSunPos);
 
-    vSunE = sunIntensity(abs(dot(vSunDirection, backgroundUp)));
+    vSunE = sunIntensity(dot(vSunDirection, backgroundUp));
 
-    vSunfade = 1.0 - clamp(1.0 - exp((sunPosition.y / 450000.0)), 0.0, 1.0);
+    vSunfade = 1.0 - clamp(1.0 - exp((dot(rotatedSunPos, backgroundUp) / 450000.0)), 0.0, 1.0);
 
     float rayleighCoefficient = rayleigh - (1.0 * (1.0 - vSunfade));
 
@@ -256,7 +257,7 @@ const SkyVray = `
 `;
 
 const SkyVert = createShaderBlock(`
-const vec3 sunPosition = vec3(1.0);
+const vec3 sunPosition = vec3(1.0, 1.0, -1.0);
 
 // constants for atmospheric scattering
 const float e = 2.71828182845904523536028747135266249775724709369995957;
@@ -284,6 +285,14 @@ const float EE = 1000.0;
 float sunIntensity(float zenithAngleCos) {
     zenithAngleCos = clamp(zenithAngleCos, -1.0, 1.0);
     return EE * max(0.0, 1.0 - pow(e, -((cutoffAngle - acos(zenithAngleCos)) / steepness)));
+}
+
+vec3 rotateFromYUp(vec3 v, vec3 upDir) {
+    if (upDir.y < -0.99999) {
+        return vec3(v.x, -v.y, -v.z);
+    }
+    vec4 q = vec4(upDir.z, 0.0, -upDir.x, 1.0 + upDir.y) / sqrt(2.0 * (1.0 + upDir.y));
+    return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
 vec3 totalMie(float T) {
@@ -341,7 +350,7 @@ vec3 Uncharted2Tonemap(vec3 x) {
 vec3 sky(vec3 worldPosition, vec3 cameraPosition){
     // optical length
     // cutoff angle at 90 to avoid singularity in next formula.
-    float zenithAngle = acos(max(0.0, dot(backgroundUp, normalize(worldPosition - cameraPosition))));
+    float zenithAngle = acos(clamp(dot(backgroundUp, normalize(worldPosition - cameraPosition)), 0.0, 1.0));
     float inverse = 1.0 / (cos(zenithAngle) + 0.15 * pow(93.885 - ((zenithAngle * 180.0) / pi), -1.253));
     float sR = rayleighZenithLength * inverse;
     float sM = mieZenithLength * inverse;

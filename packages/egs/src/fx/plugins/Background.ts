@@ -80,7 +80,23 @@ export class BackgroundPlugin extends PipelinePlugin {
 
     constructor(scene: SceneAdaptorDispatcher, renderer: RendererAdaptor) {
         super(scene, renderer);
-        this.ground.up = this.skyBackground.up = this.envBackground.up = this.gradientBackground.up = this.up;
+        this.ground.size = 1000000;
+        this.ground.material.gridGapSizeA = 500;
+        this.ground.material.gridGapSizeB = 5000;
+        this.applyUp(this.up);
+    }
+
+    private applyUp(v: Vector3) {
+        if (v.lengthSq() <= 1e-12) {
+            this.up.set(0, 0, 1);
+        } else {
+            this.up.copy(v).normalize();
+        }
+        this.ground.up = this.up;
+        this.skyBackground.up = this.up;
+        this.envBackground.up = this.up;
+        this.gradientBackground.up = this.up;
+        this.notifyChanged();
     }
 
     destroy() {
@@ -178,8 +194,7 @@ export class BackgroundPlugin extends PipelinePlugin {
             up: {
                 get: () => this.up,
                 set: (v: Vector3) => {
-                    this.up.copy(v);
-                    this.ground.up = this.skyBackground.up = this.envBackground.up = this.gradientBackground.up = v;
+                    this.applyUp(v);
                 },
             },
             ground: {

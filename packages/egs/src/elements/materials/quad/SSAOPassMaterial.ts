@@ -25,6 +25,8 @@ export class SSAOPassMaterial extends PassQuadMaterialBase {
     private intensityDivR6 = 0.5 / Math.pow(0.5, 6);
     @materialProperty()
     projectionScale = 1.0;
+    @materialProperty()
+    unitScale = 1.0;
 
     @materialProperty()
     cameraInverseProjectionMatrix = readonlyMath.mat4();
@@ -55,6 +57,7 @@ export class SSAOPassMaterial extends PassQuadMaterialBase {
             .addUniform('bias', WebGLShaderDataType.Float)
             .addUniform('intensityDivR6', WebGLShaderDataType.Float)
             .addUniform('projectionScale', WebGLShaderDataType.Float)
+            .addUniform('unitScale', WebGLShaderDataType.Float)
             .addUniform('texelSize', WebGLShaderDataType.Vec2)
             .addUniform('cameraInverseProjectionMatrix', WebGLShaderDataType.Mat4)
             .addFragment(SSAOPassFrag)
@@ -67,13 +70,13 @@ export class SSAOPassMaterial extends PassQuadMaterialBase {
         program.setUniform('bias', this.bias);
         program.setUniform('intensityDivR6', this.intensityDivR6);
         program.setUniform('projectionScale', this.projectionScale);
+        program.setUniform('unitScale', this.unitScale);
         program.setUniform('texelSize', this.texelSize);
         program.setUniform('cameraInverseProjectionMatrix', this.cameraInverseProjectionMatrix);
     }
 }
 
 const SSAOPassFrag = createShaderBlock(`
-#define UNIT_TO_M 0.001
 #define NUM_SAMPLES 12
 #define NUM_SPIRAL_TURNS 7
 #define MAX_SS_RADIUS 64
@@ -112,7 +115,7 @@ vec3 getPosition(vec2 uv) {
     float zDepth = getDepth(uv);
     vec4 clipPosition = vec4((vec3(uv, zDepth) - 0.5) * 2.0, 1.0);
     vec4 res = cameraInverseProjectionMatrix * clipPosition;
-    return res.xyz / res.w * UNIT_TO_M;
+    return res.xyz / res.w * unitScale;
 }
 
 vec3 getNormal(vec2 uv, vec3 position) {

@@ -209,7 +209,7 @@ function getSampler(mapping: EnvTextureType): string {
             vec2 sampleUV;
             reflectVec = normalize( reflectVec );
             sampleUV.y = asin( clamp( reflectVec.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5;
-            sampleUV.x = atan( reflectVec.z, reflectVec.x ) * RECIPROCAL_PI2 + 0.5;
+            sampleUV.x = atan( -reflectVec.z, reflectVec.x ) * RECIPROCAL_PI2 + 0.5;
             vec4 envColor = texture2D( envMap, sampleUV );
             `;
 
@@ -235,7 +235,7 @@ function getSamplerLOD(mapping: EnvTextureType, textureLodExt: boolean): string 
             return `
                 vec2 sampleUV;
                 sampleUV.y = asin( clamp( reflectVec.y, - 1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5;
-                sampleUV.x = atan( reflectVec.z, reflectVec.x ) * RECIPROCAL_PI2 + 0.5;
+                sampleUV.x = atan( -reflectVec.z, reflectVec.x ) * RECIPROCAL_PI2 + 0.5;
                 vec4 envMapColor = ${textureLodExt ? 'texture2DLodEXT' : 'texture2D'}( envMap, sampleUV, specularMIPLevel );
             `;
 

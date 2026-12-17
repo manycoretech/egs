@@ -2,7 +2,6 @@ import { type IRenderer, RendererBackend } from '../renderer/IRenderer.js';
 import { EffectComposer } from '../rendergraph/EffectComposer.js';
 import { screen, pass, target, colorAttachment } from '../rendergraph/NodeMakers.js';
 import { RenderGraph } from '../rendergraph/RenderGraph.js';
-import { Shadow } from '../scene/shadows/Shadow.js';
 import { HashKeyBuilder } from '../utils/HashKeyBuilder.js';
 import type { RendererAdaptor } from './RendererAdaptor.js';
 import { type SceneAdaptor, SceneAdaptorDispatcher } from './SceneAdaptor.js';
@@ -231,7 +230,7 @@ export class PostPipeline {
         drivenCullingConfig: DrivenCullingConfig,
     ): void {
         this.adaptor.setAdaptor(sceneAdaptor);
-        const isTaaEnabled = (Shadow._IN_TEMPORAL = this.taaPlugin.enabled);
+        const isTaaEnabled = (this.adaptor.inTemporalShadow = this.taaPlugin.enabled);
         if (isTaaEnabled) {
             this.taaPlugin.tick();
             this.taaPlugin.jitterCamera(sceneAdaptor.camera, this.rendererAdaptor.width, this.rendererAdaptor.height);

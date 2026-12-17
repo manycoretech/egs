@@ -28,6 +28,10 @@ export class WatchedVector3 extends Vector3 {
         return this;
     }
 
+    override copy(v: Vector3): this {
+        return this.set(v.x, v.y, v.z) as this;
+    }
+
     /**
      * Change x,y,z will not call {@link onChange| callback method } by this method.
      */
