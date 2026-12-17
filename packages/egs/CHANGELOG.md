@@ -10,6 +10,7 @@
     - 将 `Ground` / `GroundMaterial` 底层默认尺寸调整为米级（`size = 1000`、`gridGapSizeA = 0.5`、`gridGapSizeB = 5`），由 `BackgroundPlugin` 初始化为毫米级以保持兼容
     - 将 `SSAOPassMaterial` 硬编码的毫米缩放改为可配置 `unitScale` 属性（底层默认 `1.0` 米，由 `AOPlugin` 初始化为 `0.001` 并在 `AO.unitScale` / `effects.ao.unitScale` 暴露）
     - 将时序阴影抖动状态重构为按 `PostPipeline` 隔离的管线级实例状态，废弃 `Shadow` 静态属性 `_IN_TEMPORAL`、`ENABLE_TEMPORAL_EFFECT` 与 `JITTER_SIZE`（请改用 `ShadowMap` / `viewer.config.effects.shadow` 配置）
+    - 在启用 `PipelineContentAPIForRenderingAndFilteringEnabled` 时，使 `RenderProxyManager.generateDrawableList` 与 `generateOverlayDrawableList` 提前返回，避免冗余的 JS 侧提取逻辑
 2. 修复
     - 修复材质构造时泛型贴图类型的自动推导问题
     - 修复任意 `up` 方向下背景（天空、预烘焙 `SkyMap`、全景图、渐变）与地面网格的朝向异常

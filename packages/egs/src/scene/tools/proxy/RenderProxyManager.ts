@@ -268,6 +268,7 @@ export class RenderProxyManager {
         }
         if (PipelineContentAPIForRenderingAndFilteringEnabled()) {
             PipelineContentBridge.drawableListCreateFromScene(list, this.scene, isUseProxy);
+            return list;
         }
 
         const extractor = extractorCreator(list);
@@ -299,6 +300,7 @@ export class RenderProxyManager {
                 false,
                 DrawableRenderMode.Overlay,
             );
+            return drawableList;
         }
         const extractor = extractorCreator(drawableList, DrawableRenderMode.Overlay);
         // overlay always free not proxied
