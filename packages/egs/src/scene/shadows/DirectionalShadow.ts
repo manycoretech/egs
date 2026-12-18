@@ -7,7 +7,6 @@ import {
 } from '../../renderer/shader/builders/ShaderBuilder.js';
 import { BuiltInUniformTypes } from '../../renderer/RenderState/BuiltInUniforms.js';
 import { WebGLShaderDataType } from '../../renderer/webgl/WGLConstants.js';
-import { Vector3 } from '../../math/Vector3.js';
 import { ShaderBlockPool } from '../../renderer/shader/builders/ShaderBlockPool.js';
 import type { DirectionalLight } from '../lights/DirectionalLight.js';
 import type { Deserializer, Serializer } from '../../utils/Serialization.js';
@@ -32,7 +31,7 @@ export class DirectionalShadow extends SingleProjectShadow<OrthographicCamera> {
     constructor(directional: DirectionalLight) {
         super(directional);
         this.camera = new OrthographicCamera();
-        this.camera.up = new Vector3(0, 0, 1);
+        this.camera.up.set(0, 0, 1);
     }
 
     copy(other: DirectionalShadow) {

@@ -100,6 +100,9 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
      * @remarks See {@link Group| Group } for information on manually grouping objects.
      */
     children: Object3D[] = [];
+    /**
+     * @internal
+     */
     protected _up: Vector3 = Object3D.DefaultUp.clone();
     /**
      * This is used by the lookAt method, for example, to determine the orientation of the result.
@@ -630,9 +633,9 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
         this.updateWorldMatrix(true, false);
         position.setFromMatrixPosition(this.matrixWorld);
         if (TypeAssert.isCamera3D(this) || TypeAssert.isLight(this)) {
-            m1.lookAt(position, target, this.up);
+            m1.lookAt(position, target, (this as Object3D)._up);
         } else {
-            m1.lookAt(target, position, this.up);
+            m1.lookAt(target, position, this._up);
         }
 
         this.quaternion.setFromRotationMatrix(m1);
@@ -651,9 +654,9 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
         this.updateWorldMatrix(true, false);
         position.copy(this.position);
         if (TypeAssert.isCamera3D(this) || TypeAssert.isLight(this)) {
-            m1.lookAt(position, target, this.up);
+            m1.lookAt(position, target, (this as Object3D)._up);
         } else {
-            m1.lookAt(target, position, this.up);
+            m1.lookAt(target, position, this._up);
         }
         this.quaternion.setFromRotationMatrix(m1);
     }
@@ -1016,7 +1019,7 @@ export class Object3D extends ElementEventDispatcher implements SerializerableDe
             recursive = true;
         }
         this.name = source.name;
-        this.up.copy(source.up);
+        this._up.copy(source._up);
         this.position.copy(source.position);
         this.quaternion.copy(source.quaternion);
         this.scale.copy(source.scale);

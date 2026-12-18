@@ -135,6 +135,9 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
 
     isShadowNeedsUpdate = true;
 
+    /**
+     * @internal
+     */
     @lightPropertyDeclare()
     protected override _up: WatchedVector3 = new WatchedVector3(0, 0, 1);
 
@@ -172,7 +175,6 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
     ) {
         super(color, intensity);
         this.position.copy(Object3D.DefaultUp);
-        this.up.set(0, 0, 1);
         this._up.onChange = () => ContentBridge.lightSetProperty(this, '_up', this, this._up);
         this.distance = distance !== undefined ? distance : 50;
         this.angle = angle !== undefined ? angle : Math.PI / 3;
@@ -262,7 +264,7 @@ export class SpotLight<T extends TextureV2 | Texture2D = Texture2D> extends Ligh
             } else {
                 this.target.getWorldPosition(vector1);
                 this.getWorldPosition(vector2);
-                matrix.lookAt(vector2, vector1, this.up);
+                matrix.lookAt(vector2, vector1, this._up);
                 this.uniforms.transformMatrix.extractRotation(matrix);
             }
         } // skip transformMatrix when ies is disabled

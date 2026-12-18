@@ -6,7 +6,6 @@ import {
 } from '../../renderer/shader/builders/ShaderBuilder.js';
 import { BuiltInUniformTypes } from '../../renderer/RenderState/BuiltInUniforms.js';
 import { WebGLShaderDataType } from '../../renderer/webgl/WGLConstants.js';
-import { Vector3 } from '../../math/Vector3.js';
 import { PerspectiveCamera } from '../cameras/PerspectiveCamera.js';
 import { _Math } from '../../math/Math.js';
 import { ShaderBlockPool } from '../../renderer/shader/builders/ShaderBlockPool.js';
@@ -40,7 +39,7 @@ export class SpotShadow<T extends TextureV2 | Texture2D = Texture2D> extends Sin
     constructor(light: SpotLight<T>) {
         super(light);
         this.camera = new PerspectiveCamera();
-        this.camera.up = new Vector3(0, 0, 1);
+        this.camera.up.set(0, 0, 1);
         this.camera.near = 1;
         this.camera.far = 10000;
         this.camera.updateProjectionMatrix();

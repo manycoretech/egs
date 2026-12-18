@@ -24,6 +24,9 @@ export class PerspectiveCamera extends Camera3D {
      * The type of this Object3D.
      */
     type = 'PerspectiveCamera';
+    /**
+     * @internal
+     */
     protected override _up: WatchedVector3 = new WatchedVector3(
         Object3D.DefaultUp.x,
         Object3D.DefaultUp.y,
