@@ -410,13 +410,13 @@ export class Matrix4 {
         tmp1Vec3.crossVectors(tmp4Vec3, tmp3Vec3);
 
         if (tmp1Vec3.lengthSq() <= 1e-12) {
-            // up and z are parallel
-            if (Math.abs(tmp3Vec3.z) < 0.999) {
-                tmp4Vec3.set(0, 0, 1);
+            // up and z are parallel: match limit of up x (z + eps * axis) as eps -> 0+
+            if (Math.abs(tmp4Vec3.z) >= 0.999) {
+                tmp1Vec3.set(1, 0, 0);
             } else {
-                tmp4Vec3.set(1, 0, 0);
+                tmp1Vec3.set(0, 0, 1);
             }
-            tmp1Vec3.crossVectors(tmp4Vec3, tmp3Vec3);
+            tmp1Vec3.crossVectors(tmp4Vec3, tmp1Vec3);
         }
         tmp1Vec3.normalize();
 
