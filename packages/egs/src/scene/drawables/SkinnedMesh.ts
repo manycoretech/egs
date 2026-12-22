@@ -15,7 +15,81 @@ import type { SourceTexture } from '../../elements/textures/SourceTexture.js';
 import { TypeAssert } from '../tools/TypeAssert.js';
 
 const tempMatrix = new Matrix4();
+const tempBoneMatrix = new Matrix4();
 const tempBox = new Box3();
+const tempLocalRay = new Ray();
+const tempBoneRay = new Ray();
+const tempHitPoint = new Vector3();
+
+/**
+ * Minimum skin weight ratio (relative to a vertex's total skin weight) required to include
+ * a vertex in a bone's local bounding box (`< 0.25` guarantees every 4-joint vertex is covered
+ * by at least its dominant bone while filtering `< 5%` cross-joint feathering tails).
+ */
+const BONE_BBOX_MIN_WEIGHT_RATIO = 0.05;
+
+function transformRayByBoneInverse(target: Ray, source: Ray, elements: ArrayLike<number>, offset: number): boolean {
+    if (
+        elements[offset + 3] === 0 &&
+        elements[offset + 7] === 0 &&
+        elements[offset + 11] === 0 &&
+        elements[offset + 15] === 1
+    ) {
+        const c0x = elements[offset];
+        const c0y = elements[offset + 1];
+        const c0z = elements[offset + 2];
+        const c1x = elements[offset + 4];
+        const c1y = elements[offset + 5];
+        const c1z = elements[offset + 6];
+        const c2x = elements[offset + 8];
+        const c2y = elements[offset + 9];
+        const c2z = elements[offset + 10];
+        const tx = elements[offset + 12];
+        const ty = elements[offset + 13];
+        const tz = elements[offset + 14];
+
+        const r0x = c1y * c2z - c1z * c2y;
+        const r0y = c1z * c2x - c1x * c2z;
+        const r0z = c1x * c2y - c1y * c2x;
+        const det = c0x * r0x + c0y * r0y + c0z * r0z;
+        if (Math.abs(det) <= 1e-12) {
+            return false;
+        }
+        const invDet = 1 / det;
+        const r1x = c2y * c0z - c2z * c0y;
+        const r1y = c2z * c0x - c2x * c0z;
+        const r1z = c2x * c0y - c2y * c0x;
+        const r2x = c0y * c1z - c0z * c1y;
+        const r2y = c0z * c1x - c0x * c1z;
+        const r2z = c0x * c1y - c0y * c1x;
+
+        const ox = (source.origin.x - tx) * invDet;
+        const oy = (source.origin.y - ty) * invDet;
+        const oz = (source.origin.z - tz) * invDet;
+        const dx = source.direction.x * invDet;
+        const dy = source.direction.y * invDet;
+        const dz = source.direction.z * invDet;
+
+        target.origin.set(
+            r0x * ox + r0y * oy + r0z * oz,
+            r1x * ox + r1y * oy + r1z * oz,
+            r2x * ox + r2y * oy + r2z * oz,
+        );
+        target.direction.set(
+            r0x * dx + r0y * dy + r0z * dz,
+            r1x * dx + r1y * dy + r1z * dz,
+            r2x * dx + r2y * dy + r2z * dz,
+        );
+        return true;
+    }
+
+    tempBoneMatrix.fromArray(elements, offset);
+    if (Math.abs(tempBoneMatrix.determinant()) <= 1e-12) {
+        return false;
+    }
+    target.copy(source).applyMatrix4(tempMatrix.getInverse(tempBoneMatrix));
+    return true;
+}
 
 /**
  * This is a spacial mesh for skeletal mesh.
@@ -66,25 +140,39 @@ export class SkinnedMesh<M extends Material = Material, T extends SourceTexture 
      */
     raycastJsImpl(raycaster: Raycaster, intersects: Intersection[]): void {
         if (this.isBound) {
-            const boneBox = new Box3();
+            if (!raycaster.ray.intersectsBox(this.worldBoundingBox)) {
+                return;
+            }
+            const buf = this.boneMatricesBuffer;
+            if (!buf) {
+                return;
+            }
+            if (!transformRayByBoneInverse(tempLocalRay, raycaster.ray, this.matrixWorld._elements, 0)) {
+                return;
+            }
             const count = this.boneBoundingBoxes.length;
-            const ray = new Ray().copy(raycaster.ray).applyMatrix4(tempMatrix.getInverse(this.matrixWorld));
-            if (raycaster.ray.intersectBox(this.worldBoundingBox)) {
-                for (let i = 0; i < count; ++i) {
-                    this.getBoneMatrixAt(tempMatrix, i);
-                    boneBox.copy(this.boneBoundingBoxes[i]).applyMatrix4(tempMatrix);
-                    const point = ray.intersectBox(boneBox);
-                    if (point !== null) {
-                        point.applyMatrix4(this.matrixWorld);
-                        const distance = raycaster.ray.origin.distanceTo(point);
-                        if (distance >= raycaster.near && distance <= raycaster.far) {
-                            intersects.push({
-                                distance,
-                                point,
-                                object: this,
-                                primitiveIndex: 0,
-                            });
-                        }
+            const near = raycaster.near;
+            const far = raycaster.far;
+
+            for (let i = 0; i < count; ++i) {
+                const bbox = this.boneBoundingBoxes[i];
+                if (bbox.isEmpty()) {
+                    continue;
+                }
+                if (!transformRayByBoneInverse(tempBoneRay, tempLocalRay, buf, i * 16)) {
+                    continue;
+                }
+                if (tempBoneRay.intersectBox(bbox, tempHitPoint) !== null) {
+                    this.getBoneMatrixAt(tempBoneMatrix, i);
+                    tempHitPoint.applyMatrix4(tempBoneMatrix).applyMatrix4(this.matrixWorld);
+                    const distance = raycaster.ray.origin.distanceTo(tempHitPoint);
+                    if (distance >= near && distance <= far) {
+                        intersects.push({
+                            distance,
+                            point: tempHitPoint.clone(),
+                            object: this,
+                            primitiveIndex: 0,
+                        });
                     }
                 }
             }
@@ -147,18 +235,39 @@ export class SkinnedMesh<M extends Material = Material, T extends SourceTexture 
         const count = position.count;
         const vertex = new Vector3();
         for (let i = 0; i < count; ++i) {
+            const wx = weights.getX(i);
+            const wy = weights.getY(i);
+            const wz = weights.getZ(i);
+            const ww = weights.getW(i);
+            const weightSum = wx + wy + wz + ww;
+            if (weightSum <= 0) {
+                continue;
+            }
+            const threshold = weightSum * BONE_BBOX_MIN_WEIGHT_RATIO;
             vertex.fromBufferAttribute(position, i);
-            if (weights.getX(i) > Number.EPSILON) {
-                boneBoundingBoxes[joints.getX(i)].expandByPoint(vertex);
+            if (wx > threshold) {
+                const jointIdx = joints.getX(i);
+                if (jointIdx >= 0 && jointIdx < boneCount) {
+                    boneBoundingBoxes[jointIdx].expandByPoint(vertex);
+                }
             }
-            if (weights.getY(i) > Number.EPSILON) {
-                boneBoundingBoxes[joints.getY(i)].expandByPoint(vertex);
+            if (wy > threshold) {
+                const jointIdx = joints.getY(i);
+                if (jointIdx >= 0 && jointIdx < boneCount) {
+                    boneBoundingBoxes[jointIdx].expandByPoint(vertex);
+                }
             }
-            if (weights.getZ(i) > Number.EPSILON) {
-                boneBoundingBoxes[joints.getZ(i)].expandByPoint(vertex);
+            if (wz > threshold) {
+                const jointIdx = joints.getZ(i);
+                if (jointIdx >= 0 && jointIdx < boneCount) {
+                    boneBoundingBoxes[jointIdx].expandByPoint(vertex);
+                }
             }
-            if (weights.getW(i) > Number.EPSILON) {
-                boneBoundingBoxes[joints.getW(i)].expandByPoint(vertex);
+            if (ww > threshold) {
+                const jointIdx = joints.getW(i);
+                if (jointIdx >= 0 && jointIdx < boneCount) {
+                    boneBoundingBoxes[jointIdx].expandByPoint(vertex);
+                }
             }
         }
         this.boneBoundingBoxes = boneBoundingBoxes;
