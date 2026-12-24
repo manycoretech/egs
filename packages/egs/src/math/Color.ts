@@ -581,9 +581,7 @@ export class Color {
      * -return The string color (e.g., `"#ffffff"`).`
      */
     static hex2string(hex: number): string {
-        let hexString = hex.toString(16);
-        hexString = '000000'.substr(0, 6 - hexString.length) + hexString;
-        return `#${hexString}`;
+        return `#${hex.toString(16).padStart(6, '0')}`;
     }
     /**
      * Converts a hexadecimal color number to an [R, G, B] array of normalized floats (numbers from 0.0 to 1.0).
@@ -615,7 +613,7 @@ export class Color {
      */
     static string2hex(string: string): number {
         if (typeof string === 'string' && string[0] === '#') {
-            string = string.substr(1);
+            string = string.slice(1);
         }
 
         return parseInt(string, 16);
