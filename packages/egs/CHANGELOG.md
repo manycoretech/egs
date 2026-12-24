@@ -6,6 +6,7 @@
     - 优化 `SkinnedMesh` 射线拾取精度与性能：改为基于 `3×4` 仿射逆变换的骨骼有向包围盒（OBB）求交并复用拾取临时对象，同时在生成骨骼子包围盒时按顶点总权重的 `5%` 过滤跨关节微小过渡权重
     - 改进typescript@7.1兼容性
     - 替换 `Color.hex2string` 与 `Color.string2hex` 中已废弃的 `String.prototype.substr` 调用
+    - 移除 `ContentAPI.setEnablePhysicalShading` 内部桥接接口，并将 `RenderEngine.enablePhysicalShading` 改为无操作（始终返回 `false`）
 
 ## 1.2.107
 

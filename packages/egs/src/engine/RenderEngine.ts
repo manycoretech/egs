@@ -14,7 +14,6 @@ import type { EngineInitializeConfig } from './EngineConfig.js';
 import { SnapshotRenderer as DeprecatedSnapshotRenderer } from '../snapshot/SnapshotRenderer.js';
 import { SnapshotRenderer } from '../snapshot/SnapshotRendererV2.js';
 import { SceneAdaptor } from '../fx/SceneAdaptor.js';
-import { ContentBridge } from '../ContentAPI.js';
 import {
     ToggleWebGPUEvent,
     WebGPUUnstable,
@@ -34,14 +33,10 @@ export const ResetRendererEvent = new EventType();
 export const RendererInitialized = new EventType<IRenderer>();
 
 export class RenderEngine extends EventDispatcher {
-    private _enablePhysicalShading = false;
-    get enablePhysicalShading() {
-        return this._enablePhysicalShading;
+    get enablePhysicalShading(): boolean {
+        return false;
     }
-    set enablePhysicalShading(v) {
-        ContentBridge.setEnablePhysicalShading(v);
-        this._enablePhysicalShading = v;
-    }
+    set enablePhysicalShading(_v: boolean) {}
     renderer: IRenderer;
     config: EngineInitializeConfig;
     forceFrameIsUnstable = false;

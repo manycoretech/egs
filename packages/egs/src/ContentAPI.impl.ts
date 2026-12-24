@@ -87,18 +87,6 @@ export const ContentBridge: Required<ContentAPI> = {
             }
         }
     },
-    setEnablePhysicalShading(v: boolean) {
-        try {
-            const _l = registeredContentAPI.length;
-            for (let _i = 0; _i < _l; _i++) {
-                registeredContentAPI[_i]?.setEnablePhysicalShading?.(v);
-            }
-        } catch (e) {
-            if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
-                throw e;
-            }
-        }
-    },
     init_ltc(ltc_1: Texture2D | SourceTexture, ltc_2: Texture2D | SourceTexture) {
         try {
             const _l = registeredContentAPI.length;
@@ -932,15 +920,6 @@ export const ManagedContentBridge: Required<ContentManagedAPI> = {
     maintainTheWorld(scene?: Scene3D) {
         try {
             return registeredManagedContentAPI?.maintainTheWorld?.(scene);
-        } catch (e) {
-            if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
-                throw e;
-            }
-        }
-    },
-    setEnablePhysicalShading(v: boolean) {
-        try {
-            return registeredManagedContentAPI?.setEnablePhysicalShading?.(v);
         } catch (e) {
             if (window.EGS_WASM_FATAL_ERROR_OCCURRED !== true) {
                 throw e;
