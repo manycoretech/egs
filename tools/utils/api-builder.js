@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { EOL } from 'node:os';
 import { resolve, parse, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SyntaxKind, createProgram } from 'typescript';
+import { API } from 'typescript/sync';
+import { SyntaxKind } from 'typescript/ast';
 import { format } from 'oxfmt';
 
 const __dirname = parse(fileURLToPath(import.meta.url)).dir;
@@ -80,7 +81,7 @@ function parseInterface(entry, sourceFile, parsedInterface) {
         return parsedInterface[entry];
     }
     sourceFile.forEachChild(ch => {
-        if (ch.kind === SyntaxKind.InterfaceDeclaration && ch.name.escapedText === entry) {
+        if (ch.kind === SyntaxKind.InterfaceDeclaration && ch.name.text === entry) {
             let inherits = [];
             let parsed = {
                 members: [],
@@ -88,7 +89,9 @@ function parseInterface(entry, sourceFile, parsedInterface) {
             parsedInterface[entry] = parsed;
             if (ch.heritageClauses) {
                 for (const inherit of ch.heritageClauses) {
-                    inherits.push(parseInterface(inherit.types[0].expression.escapedText, sourceFile, parsedInterface));
+                    const targetType = inherit.types[0];
+                    const baseName = targetType.typeName ?? targetType.expression;
+                    inherits.push(parseInterface(baseName.text, sourceFile, parsedInterface));
                 }
             }
             for (const inherit of inherits) {
@@ -99,13 +102,13 @@ function parseInterface(entry, sourceFile, parsedInterface) {
             for (const member of ch.members) {
                 if (member.kind === SyntaxKind.MethodSignature) {
                     const method = {
-                        name: member.name.escapedText,
+                        name: member.name.text,
                         typeParameters: member.typeParameters?.map(t => t.getFullText(sourceFile)) ?? [],
                         parameters: [],
                     };
                     for (const parameter of member.parameters) {
                         method.parameters.push({
-                            name: parameter.name.escapedText,
+                            name: parameter.name.text,
                             optional: !!parameter.questionToken,
                             type: parameter.type.getText(sourceFile).trim(),
                         });
@@ -119,11 +122,10 @@ function parseInterface(entry, sourceFile, parsedInterface) {
 }
 
 function generate(target, entries) {
+    const targetPath = resolve(target);
     const pathInfo = parse(target);
     const implName = `${pathInfo.name}.impl`;
     let template = readFileSync(join(templateRoot, `${implName}.template`), { encoding: 'utf-8' });
-    const program = createProgram([target], {});
-    const sourceFile = program.getSourceFile(target);
     const oxcOptions = {
         printWidth: 120,
         tabWidth: 4,
@@ -133,11 +135,16 @@ function generate(target, entries) {
         arrowParens: 'avoid',
         endOfLine: 'lf',
     };
-    const parsedInterface = {};
-    for (const entry of entries) {
-        const config = parseConfig(entry, template);
-        const data = parseInterface(entry, sourceFile, parsedInterface);
-        const content = `{
+    const api = new API();
+    try {
+        const retained = api.createSourceFileFromFile(targetPath);
+        try {
+            const sourceFile = retained.sourceFile;
+            const parsedInterface = {};
+            for (const entry of entries) {
+                const config = parseConfig(entry, template);
+                const data = parseInterface(entry, sourceFile, parsedInterface);
+                const content = `{
         ${data.members
             .map(method => {
                 return `${method.name}${method.typeParameters.length > 0 ? `<${method.typeParameters.join(', ')}>` : ''}(${method.parameters.map(p => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ')}) {
@@ -147,7 +154,13 @@ function generate(target, entries) {
             .join(EOL)}
     };
     `;
-        template = template.replace(config.pattern, content);
+                template = template.replace(config.pattern, content);
+            }
+        } finally {
+            retained.dispose();
+        }
+    } finally {
+        api.close();
     }
 
     format('api.impl.ts', template, oxcOptions).then(result => {

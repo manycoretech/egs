@@ -1,5 +1,13 @@
-import ts from 'typescript';
-import { applyTextEdits, findModifier, getTopLevelDeclarationNames } from './text-edits.js';
+import { API } from 'typescript/sync';
+import {
+    SyntaxKind,
+    isExportAssignment,
+    isExportDeclaration,
+    isIdentifier,
+    isNamedExports,
+    isTypeReferenceNode,
+} from 'typescript/ast';
+import { applyTextEdits, findModifier, getTopLevelDeclarationNames, withSourceFile } from './text-edits.js';
 
 const TYPED_ARRAY_VIEW_NAMES = new Set([
     'ArrayBufferView',
@@ -19,7 +27,7 @@ const TYPED_ARRAY_VIEW_NAMES = new Set([
 ]);
 
 function isDefaultArrayBufferLikeTypeArg(node) {
-    if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) {
+    if (!isTypeReferenceNode(node) || !isIdentifier(node.typeName)) {
         return false;
     }
     if (!TYPED_ARRAY_VIEW_NAMES.has(node.typeName.text)) {
@@ -30,9 +38,9 @@ function isDefaultArrayBufferLikeTypeArg(node) {
     }
     const arg = node.typeArguments[0];
     return (
-        ts.isTypeReferenceNode(arg) &&
+        isTypeReferenceNode(arg) &&
         !arg.typeArguments &&
-        ts.isIdentifier(arg.typeName) &&
+        isIdentifier(arg.typeName) &&
         arg.typeName.text === 'ArrayBufferLike'
     );
 }
@@ -47,7 +55,7 @@ function collectArrayBufferLikeEdits(sourceFile, edits) {
             });
             return;
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
     }
 
     visit(sourceFile);
@@ -70,12 +78,8 @@ function collectTypeOnlyExportEdits(sourceFile, sourceText, typeOnlyExportNames,
     const inlineStrippedNames = new Set();
 
     for (const statement of sourceFile.statements) {
-        if (ts.isExportAssignment(statement)) {
-            if (
-                !statement.isExportEquals &&
-                typeOnlyExportNames.has('default') &&
-                ts.isIdentifier(statement.expression)
-            ) {
+        if (isExportAssignment(statement)) {
+            if (!statement.isExportEquals && typeOnlyExportNames.has('default') && isIdentifier(statement.expression)) {
                 edits.push({
                     start: statement.getStart(sourceFile),
                     end: statement.getEnd(),
@@ -85,12 +89,12 @@ function collectTypeOnlyExportEdits(sourceFile, sourceText, typeOnlyExportNames,
             continue;
         }
 
-        if (ts.isExportDeclaration(statement)) {
+        if (isExportDeclaration(statement)) {
             if (
                 statement.isTypeOnly ||
                 statement.moduleSpecifier ||
                 !statement.exportClause ||
-                !ts.isNamedExports(statement.exportClause)
+                !isNamedExports(statement.exportClause)
             ) {
                 continue;
             }
@@ -126,12 +130,12 @@ function collectTypeOnlyExportEdits(sourceFile, sourceText, typeOnlyExportNames,
             continue;
         }
 
-        const exportModifier = findModifier(statement, ts.SyntaxKind.ExportKeyword);
+        const exportModifier = findModifier(statement, SyntaxKind.ExportKeyword);
         if (!exportModifier) {
             continue;
         }
 
-        const defaultModifier = findModifier(statement, ts.SyntaxKind.DefaultKeyword);
+        const defaultModifier = findModifier(statement, SyntaxKind.DefaultKeyword);
         const names = getTopLevelDeclarationNames(statement);
 
         if (defaultModifier && typeOnlyExportNames.has('default') && names.length === 1) {
@@ -169,21 +173,33 @@ function collectTypeOnlyExportEdits(sourceFile, sourceText, typeOnlyExportNames,
     return [...inlineStrippedNames];
 }
 
-export function postProcessRollupDts(content, typeOnlyExportNames = new Set()) {
-    const sourceFile = ts.createSourceFile('rollup.d.ts', content, ts.ScriptTarget.Latest, true);
-    const edits = [];
+export function postProcessRollupDts(content, typeOnlyExportNames = new Set(), api = undefined) {
+    const ownsApi = !api;
+    const activeApi = api ?? new API();
 
-    collectArrayBufferLikeEdits(sourceFile, edits);
+    try {
+        return withSourceFile(activeApi, 'rollup.d.ts', content, sourceFile => {
+            const edits = [];
 
-    const inlineStrippedNames =
-        typeOnlyExportNames.size > 0 ? collectTypeOnlyExportEdits(sourceFile, content, typeOnlyExportNames, edits) : [];
+            collectArrayBufferLikeEdits(sourceFile, edits);
 
-    let output = applyTextEdits(content, edits);
+            const inlineStrippedNames =
+                typeOnlyExportNames.size > 0
+                    ? collectTypeOnlyExportEdits(sourceFile, content, typeOnlyExportNames, edits)
+                    : [];
 
-    if (inlineStrippedNames.length > 0) {
-        const suffix = output.endsWith('\n') ? '' : '\n';
-        output += `${suffix}\nexport type {\n    ${inlineStrippedNames.join(',\n    ')}\n}\n`;
+            let output = applyTextEdits(content, edits);
+
+            if (inlineStrippedNames.length > 0) {
+                const suffix = output.endsWith('\n') ? '' : '\n';
+                output += `${suffix}\nexport type {\n    ${inlineStrippedNames.join(',\n    ')}\n}\n`;
+            }
+
+            return output;
+        });
+    } finally {
+        if (ownsApi) {
+            activeApi.close();
+        }
     }
-
-    return output;
 }

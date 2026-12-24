@@ -4,11 +4,11 @@ import { detectContainerType, isCubeLike, mergeLoadResults } from './utils.js';
 import loadKTX2 from './ktx2/index.js';
 import loadDDS from './dds.js';
 
-async function downloadImage(url: URL, crossOrigin = ''): Promise<HTMLImageElement> {
+async function downloadImage(url: URL, crossOrigin = 'anonymous'): Promise<HTMLImageElement> {
     const img = document.createElement('img');
     if (url.protocol !== 'data:' && url.protocol !== 'blob:') {
-        if (crossOrigin != null) {
-            img.crossOrigin = crossOrigin;
+        if (crossOrigin === '' || crossOrigin === 'anonymous' || crossOrigin === 'use-credentials') {
+            img.crossOrigin = crossOrigin === '' ? 'anonymous' : crossOrigin;
         }
     }
     img.src = url.href;

@@ -1,10 +1,39 @@
 import path from 'node:path';
-import ts from 'typescript';
+import {
+    canHaveModifiers,
+    isClassDeclaration,
+    isEnumDeclaration,
+    isFunctionDeclaration,
+    isIdentifier,
+    isInterfaceDeclaration,
+    isModuleDeclaration,
+    isNamedImports,
+    isNamespaceImport,
+    isTypeAliasDeclaration,
+    isVariableStatement,
+} from 'typescript/ast';
 
 export const IDENTIFIER_REGEXP = /^[$A-Z_a-z][$0-9A-Z_a-z]*$/;
 
 export function toPosixPath(filePath) {
     return filePath.replace(/\\/g, '/');
+}
+
+export function toRelativeTsPath(filePath) {
+    const posix = toPosixPath(filePath);
+    if (posix.startsWith('.') || path.isAbsolute(posix)) {
+        return posix;
+    }
+    return `./${posix}`;
+}
+
+export function withSourceFile(api, fileName, sourceText, callback) {
+    const retained = api.createSourceFile(fileName, sourceText);
+    try {
+        return callback(retained.sourceFile);
+    } finally {
+        retained.dispose();
+    }
 }
 
 export function isExternalModuleName(moduleName) {
@@ -53,10 +82,10 @@ export function applyTextEdits(sourceText, edits) {
 }
 
 export function findModifier(node, syntaxKind) {
-    if (!ts.canHaveModifiers(node)) {
+    if (!canHaveModifiers(node)) {
         return undefined;
     }
-    return ts.getModifiers(node)?.find(modifier => modifier.kind === syntaxKind);
+    return node.getModifiers()?.find(modifier => modifier.kind === syntaxKind);
 }
 
 export function hasModifier(node, syntaxKind) {
@@ -65,20 +94,20 @@ export function hasModifier(node, syntaxKind) {
 
 export function getTopLevelDeclarationNames(node) {
     if (
-        ts.isClassDeclaration(node) ||
-        ts.isInterfaceDeclaration(node) ||
-        ts.isTypeAliasDeclaration(node) ||
-        ts.isEnumDeclaration(node) ||
-        ts.isFunctionDeclaration(node) ||
-        ts.isModuleDeclaration(node)
+        isClassDeclaration(node) ||
+        isInterfaceDeclaration(node) ||
+        isTypeAliasDeclaration(node) ||
+        isEnumDeclaration(node) ||
+        isFunctionDeclaration(node) ||
+        isModuleDeclaration(node)
     ) {
-        return node.name && ts.isIdentifier(node.name) ? [node.name.text] : [];
+        return node.name && isIdentifier(node.name) ? [node.name.text] : [];
     }
 
-    if (ts.isVariableStatement(node)) {
+    if (isVariableStatement(node)) {
         return node.declarationList.declarations
             .map(declaration => declaration.name)
-            .filter(ts.isIdentifier)
+            .filter(isIdentifier)
             .map(name => name.text);
     }
 
@@ -97,9 +126,9 @@ export function getImportBindingNames(statement) {
     }
 
     const namedBindings = importClause.namedBindings;
-    if (namedBindings && ts.isNamespaceImport(namedBindings)) {
+    if (namedBindings && isNamespaceImport(namedBindings)) {
         names.push(namedBindings.name.text);
-    } else if (namedBindings && ts.isNamedImports(namedBindings)) {
+    } else if (namedBindings && isNamedImports(namedBindings)) {
         for (const element of namedBindings.elements) {
             names.push(element.name.text);
         }

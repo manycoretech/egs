@@ -1,13 +1,43 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { API } from 'typescript/sync';
+import {
+    SyntaxKind,
+    isArrayBindingPattern,
+    isBindingElement,
+    isClassLikeDeclaration,
+    isConditionalTypeNode,
+    isExportDeclaration,
+    isExpressionWithTypeArguments,
+    isExternalModuleReference,
+    isHeritageClause,
+    isIdentifier,
+    isImportDeclaration,
+    isImportEqualsDeclaration,
+    isImportTypeNode,
+    isInferTypeNode,
+    isLiteralTypeNode,
+    isMappedTypeNode,
+    isModuleBlock,
+    isModuleDeclaration,
+    isNamedExports,
+    isNamedImports,
+    isNamespaceImport,
+    isObjectBindingPattern,
+    isPropertyAccessExpression,
+    isQualifiedName,
+    isStringLiteral,
+    isTypeQueryNode,
+    isTypeReferenceNode,
+} from 'typescript/ast';
 import {
     IDENTIFIER_REGEXP,
     applyTextEdits,
     getTopLevelDeclarationNames,
     hasModifier,
     isExternalModuleName,
-    toPosixPath,
+    toRelativeTsPath,
+    withSourceFile,
 } from './text-edits.js';
 
 const GENERIC_PARAMS =
@@ -61,14 +91,14 @@ function ensureDefaultStubPath(moduleStub, memberParts = []) {
 }
 
 function getQualifiedNameParts(node) {
-    if (ts.isIdentifier(node)) {
+    if (isIdentifier(node)) {
         return [node.text];
     }
-    if (ts.isQualifiedName(node)) {
+    if (isQualifiedName(node)) {
         const leftParts = getQualifiedNameParts(node.left);
         return leftParts.length > 0 ? [...leftParts, node.right.text] : [];
     }
-    if (ts.isPropertyAccessExpression(node)) {
+    if (isPropertyAccessExpression(node)) {
         const exprParts = getQualifiedNameParts(node.expression);
         return exprParts.length > 0 ? [...exprParts, node.name.text] : [];
     }
@@ -78,12 +108,12 @@ function getQualifiedNameParts(node) {
 function getLeftmostIdentifier(node) {
     let current = node;
     while (current) {
-        if (ts.isIdentifier(current)) {
+        if (isIdentifier(current)) {
             return current;
         }
-        if (ts.isQualifiedName(current)) {
+        if (isQualifiedName(current)) {
             current = current.left;
-        } else if (ts.isPropertyAccessExpression(current)) {
+        } else if (isPropertyAccessExpression(current)) {
             current = current.expression;
         } else {
             return undefined;
@@ -96,7 +126,7 @@ function collectExternalImports(sourceFile, moduleStubs, bundledPackageSet) {
     const importedLocals = new Map();
 
     for (const statement of sourceFile.statements) {
-        if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+        if (!isImportDeclaration(statement) || !isStringLiteral(statement.moduleSpecifier)) {
             continue;
         }
 
@@ -117,12 +147,12 @@ function collectExternalImports(sourceFile, moduleStubs, bundledPackageSet) {
         }
 
         const namedBindings = importClause?.namedBindings;
-        if (namedBindings && ts.isNamespaceImport(namedBindings)) {
+        if (namedBindings && isNamespaceImport(namedBindings)) {
             importedLocals.set(namedBindings.name.text, {
                 moduleName,
                 kind: 'namespace',
             });
-        } else if (namedBindings && ts.isNamedImports(namedBindings)) {
+        } else if (namedBindings && isNamedImports(namedBindings)) {
             for (const element of namedBindings.elements) {
                 const exportName = (element.propertyName ?? element.name).text;
                 ensureStubPath(moduleStub.exports, [exportName]);
@@ -152,13 +182,16 @@ function expandAliasedParts(parts, aliases) {
 }
 
 function collectNamesFromBindingName(name, targetSet) {
-    if (ts.isIdentifier(name)) {
+    if (!name) {
+        return;
+    }
+    if (isIdentifier(name)) {
         targetSet.add(name.text);
         return;
     }
-    if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+    if (isObjectBindingPattern(name) || isArrayBindingPattern(name)) {
         for (const element of name.elements) {
-            if (ts.isBindingElement(element)) {
+            if (isBindingElement(element)) {
                 collectNamesFromBindingName(element.name, targetSet);
             }
         }
@@ -177,10 +210,10 @@ function extendSet(baseSet, extraNames) {
 }
 
 function collectInferTypeParameterNames(node, target) {
-    if (ts.isInferTypeNode(node)) {
+    if (isInferTypeNode(node)) {
         target.push(node.typeParameter.name.text);
     }
-    ts.forEachChild(node, child => collectInferTypeParameterNames(child, target));
+    node.forEachChild(child => collectInferTypeParameterNames(child, target));
 }
 
 function getStatementRemovalRange(sourceText, statement) {
@@ -239,23 +272,23 @@ function rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasState
             return;
         }
 
-        if (ts.isTypeReferenceNode(node)) {
+        if (isTypeReferenceNode(node)) {
             maybeRewriteIdentifier(getLeftmostIdentifier(node.typeName), shadowedTypes);
-        } else if (ts.isTypeQueryNode(node)) {
+        } else if (isTypeQueryNode(node)) {
             maybeRewriteIdentifier(getLeftmostIdentifier(node.exprName), shadowedValues);
-        } else if (ts.isExpressionWithTypeArguments(node)) {
+        } else if (isExpressionWithTypeArguments(node)) {
             const isHeritageExtendsInClass =
                 node.parent &&
-                ts.isHeritageClause(node.parent) &&
-                node.parent.token === ts.SyntaxKind.ExtendsKeyword &&
+                isHeritageClause(node.parent) &&
+                node.parent.token === SyntaxKind.ExtendsKeyword &&
                 node.parent.parent &&
-                ts.isClassLike(node.parent.parent);
+                isClassLikeDeclaration(node.parent.parent);
             const shadowed = isHeritageExtendsInClass ? shadowedValues : shadowedTypes;
             maybeRewriteIdentifier(getLeftmostIdentifier(node.expression), shadowed);
         } else if (
-            ts.isPropertyAccessExpression(node) &&
-            !(node.parent && ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node) &&
-            !(node.parent && ts.isExpressionWithTypeArguments(node.parent) && node.parent.expression === node)
+            isPropertyAccessExpression(node) &&
+            !(node.parent && isPropertyAccessExpression(node.parent) && node.parent.expression === node) &&
+            !(node.parent && isExpressionWithTypeArguments(node.parent) && node.parent.expression === node)
         ) {
             maybeRewriteIdentifier(getLeftmostIdentifier(node), shadowedValues);
         }
@@ -276,11 +309,11 @@ function rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasState
             nextValues = extendSet(nextValues, [...paramNames]);
         }
 
-        if (ts.isMappedTypeNode(node)) {
+        if (isMappedTypeNode(node)) {
             nextTypes = extendSet(nextTypes, [node.typeParameter.name.text]);
         }
 
-        if (ts.isConditionalTypeNode(node)) {
+        if (isConditionalTypeNode(node)) {
             visit(node.checkType, nextTypes, nextValues);
             visit(node.extendsType, nextTypes, nextValues);
             const inferredNames = [];
@@ -290,7 +323,7 @@ function rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasState
             return;
         }
 
-        if (ts.isModuleDeclaration(node) && node.body && ts.isModuleBlock(node.body)) {
+        if (isModuleDeclaration(node) && node.body && isModuleBlock(node.body)) {
             const localNames = [];
             for (const stmt of node.body.statements) {
                 localNames.push(...getTopLevelDeclarationNames(stmt));
@@ -299,7 +332,7 @@ function rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasState
             nextValues = extendSet(nextValues, localNames);
         }
 
-        ts.forEachChild(node, child => visit(child, nextTypes, nextValues));
+        node.forEachChild(child => visit(child, nextTypes, nextValues));
     }
 
     visit(sourceFile, new Set(), new Set());
@@ -307,103 +340,104 @@ function rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasState
     return applyTextEdits(sourceText, edits);
 }
 
-function scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, normalizeImportEquals) {
+function scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, normalizeImportEquals, api) {
     const sourceText = fs.readFileSync(filePath, 'utf8');
-    const sourceFile = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, true);
-    const importedLocals = collectExternalImports(sourceFile, moduleStubs, bundledPackageSet);
-    const aliases = new Map();
-    const aliasStatements = new Set();
+    return withSourceFile(api, filePath, sourceText, sourceFile => {
+        const importedLocals = collectExternalImports(sourceFile, moduleStubs, bundledPackageSet);
+        const aliases = new Map();
+        const aliasStatements = new Set();
 
-    function trackQualifiedParts(rawParts) {
-        const parts = expandAliasedParts(rawParts, aliases);
-        if (parts.length < 2) {
-            return;
+        function trackQualifiedParts(rawParts) {
+            const parts = expandAliasedParts(rawParts, aliases);
+            if (parts.length < 2) {
+                return;
+            }
+
+            const imported = importedLocals.get(parts[0]);
+            if (!imported) {
+                return;
+            }
+
+            const moduleStub = getModuleStub(moduleStubs, imported.moduleName);
+            if (imported.kind === 'namespace') {
+                ensureStubPath(moduleStub.exports, parts.slice(1));
+            } else if (imported.kind === 'named') {
+                ensureStubPath(moduleStub.exports, [imported.exportName, ...parts.slice(1)]);
+            } else if (imported.kind === 'default') {
+                ensureDefaultStubPath(moduleStub, parts.slice(1));
+            }
         }
 
-        const imported = importedLocals.get(parts[0]);
-        if (!imported) {
-            return;
-        }
-
-        const moduleStub = getModuleStub(moduleStubs, imported.moduleName);
-        if (imported.kind === 'namespace') {
-            ensureStubPath(moduleStub.exports, parts.slice(1));
-        } else if (imported.kind === 'named') {
-            ensureStubPath(moduleStub.exports, [imported.exportName, ...parts.slice(1)]);
-        } else if (imported.kind === 'default') {
-            ensureDefaultStubPath(moduleStub, parts.slice(1));
-        }
-    }
-
-    function visit(node) {
-        if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-            const moduleName = node.moduleSpecifier.text;
-            if (shouldStubExternalModuleName(moduleName, bundledPackageSet)) {
-                const moduleStub = getModuleStub(moduleStubs, moduleName);
-                const exportClause = node.exportClause;
-                if (exportClause && ts.isNamedExports(exportClause)) {
-                    for (const element of exportClause.elements) {
-                        const exportName = (element.propertyName ?? element.name).text;
-                        ensureStubPath(moduleStub.exports, [exportName]);
+        function visit(node) {
+            if (isExportDeclaration(node) && node.moduleSpecifier && isStringLiteral(node.moduleSpecifier)) {
+                const moduleName = node.moduleSpecifier.text;
+                if (shouldStubExternalModuleName(moduleName, bundledPackageSet)) {
+                    const moduleStub = getModuleStub(moduleStubs, moduleName);
+                    const exportClause = node.exportClause;
+                    if (exportClause && isNamedExports(exportClause)) {
+                        for (const element of exportClause.elements) {
+                            const exportName = (element.propertyName ?? element.name).text;
+                            ensureStubPath(moduleStub.exports, [exportName]);
+                        }
                     }
                 }
-            }
-        } else if (ts.isImportEqualsDeclaration(node) && !ts.isExternalModuleReference(node.moduleReference)) {
-            const rawParts = getQualifiedNameParts(node.moduleReference);
-            const resolvedParts = expandAliasedParts(rawParts, aliases);
-            if (
-                normalizeImportEquals &&
-                node.parent === sourceFile &&
-                !hasModifier(node, ts.SyntaxKind.ExportKeyword) &&
-                resolvedParts.length > 1 &&
-                importedLocals.has(resolvedParts[0])
+            } else if (isImportEqualsDeclaration(node) && !isExternalModuleReference(node.moduleReference)) {
+                const rawParts = getQualifiedNameParts(node.moduleReference);
+                const resolvedParts = expandAliasedParts(rawParts, aliases);
+                if (
+                    normalizeImportEquals &&
+                    node.parent === sourceFile &&
+                    !hasModifier(node, SyntaxKind.ExportKeyword) &&
+                    resolvedParts.length > 1 &&
+                    importedLocals.has(resolvedParts[0])
+                ) {
+                    aliases.set(node.name.text, {
+                        parts: resolvedParts,
+                        replacement: resolvedParts.join('.'),
+                    });
+                    aliasStatements.add(node);
+                }
+                trackQualifiedParts(resolvedParts);
+            } else if (isExpressionWithTypeArguments(node)) {
+                trackQualifiedParts(getQualifiedNameParts(node.expression));
+            } else if (isTypeQueryNode(node)) {
+                trackQualifiedParts(getQualifiedNameParts(node.exprName));
+            } else if (isTypeReferenceNode(node)) {
+                trackQualifiedParts(getQualifiedNameParts(node.typeName));
+            } else if (
+                isPropertyAccessExpression(node) &&
+                !(node.parent && isPropertyAccessExpression(node.parent) && node.parent.expression === node)
             ) {
-                aliases.set(node.name.text, {
-                    parts: resolvedParts,
-                    replacement: resolvedParts.join('.'),
-                });
-                aliasStatements.add(node);
-            }
-            trackQualifiedParts(resolvedParts);
-        } else if (ts.isExpressionWithTypeArguments(node)) {
-            trackQualifiedParts(getQualifiedNameParts(node.expression));
-        } else if (ts.isTypeQueryNode(node)) {
-            trackQualifiedParts(getQualifiedNameParts(node.exprName));
-        } else if (ts.isTypeReferenceNode(node)) {
-            trackQualifiedParts(getQualifiedNameParts(node.typeName));
-        } else if (
-            ts.isPropertyAccessExpression(node) &&
-            !(node.parent && ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node)
-        ) {
-            trackQualifiedParts(getQualifiedNameParts(node));
-        } else if (
-            ts.isImportTypeNode(node) &&
-            ts.isLiteralTypeNode(node.argument) &&
-            ts.isStringLiteral(node.argument.literal)
-        ) {
-            const moduleName = node.argument.literal.text;
-            if (shouldStubExternalModuleName(moduleName, bundledPackageSet)) {
-                const moduleStub = getModuleStub(moduleStubs, moduleName);
-                if (node.qualifier) {
-                    const parts = getQualifiedNameParts(node.qualifier);
-                    if (parts.length > 0) {
-                        ensureStubPath(moduleStub.exports, parts);
+                trackQualifiedParts(getQualifiedNameParts(node));
+            } else if (
+                isImportTypeNode(node) &&
+                isLiteralTypeNode(node.argument) &&
+                isStringLiteral(node.argument.literal)
+            ) {
+                const moduleName = node.argument.literal.text;
+                if (shouldStubExternalModuleName(moduleName, bundledPackageSet)) {
+                    const moduleStub = getModuleStub(moduleStubs, moduleName);
+                    if (node.qualifier) {
+                        const parts = getQualifiedNameParts(node.qualifier);
+                        if (parts.length > 0) {
+                            ensureStubPath(moduleStub.exports, parts);
+                        }
                     }
                 }
             }
+
+            node.forEachChild(visit);
         }
 
-        ts.forEachChild(node, visit);
-    }
+        visit(sourceFile);
 
-    visit(sourceFile);
+        if (normalizeImportEquals && aliases.size > 0) {
+            const rewritten = rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasStatements);
+            return { originalText: sourceText, rewrittenText: rewritten };
+        }
 
-    if (normalizeImportEquals && aliases.size > 0) {
-        const rewritten = rewriteExternalImportEquals(sourceFile, sourceText, aliases, aliasStatements);
-        return { originalText: sourceText, rewrittenText: rewritten };
-    }
-
-    return null;
+        return null;
+    });
 }
 
 function renderStubMembers(childrenMap, indent = '') {
@@ -450,21 +484,30 @@ export function prepareExternalStubsAndNormalize({
     bundledPackageNames,
     apiExtractorDir,
     stubsDir,
+    api,
 }) {
+    const ownsApi = !api;
+    const activeApi = api ?? new API();
     const bundledPackageSet = new Set(bundledPackageNames);
     const moduleStubs = new Map();
     const normalizedOriginals = new Map();
 
-    for (const filePath of projectDtsFiles) {
-        const result = scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, true);
-        if (result && result.rewrittenText !== result.originalText) {
-            normalizedOriginals.set(filePath, result.originalText);
-            fs.writeFileSync(filePath, result.rewrittenText);
+    try {
+        for (const filePath of projectDtsFiles) {
+            const result = scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, true, activeApi);
+            if (result && result.rewrittenText !== result.originalText) {
+                normalizedOriginals.set(filePath, result.originalText);
+                fs.writeFileSync(filePath, result.rewrittenText);
+            }
         }
-    }
 
-    for (const filePath of bundledDtsFiles) {
-        scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, false);
+        for (const filePath of bundledDtsFiles) {
+            scanDtsFileForStubs(filePath, moduleStubs, bundledPackageSet, false, activeApi);
+        }
+    } finally {
+        if (ownsApi) {
+            activeApi.close();
+        }
     }
 
     const stubPaths = {};
@@ -472,7 +515,7 @@ export function prepareExternalStubsAndNormalize({
         const stubPath = path.resolve(stubsDir, ...moduleName.split('/'), 'index.d.ts');
         fs.mkdirSync(path.dirname(stubPath), { recursive: true });
         fs.writeFileSync(stubPath, renderModuleStub(moduleStub));
-        stubPaths[moduleName] = [toPosixPath(path.relative(apiExtractorDir, stubPath))];
+        stubPaths[moduleName] = [toRelativeTsPath(path.relative(apiExtractorDir, stubPath))];
     }
 
     return {

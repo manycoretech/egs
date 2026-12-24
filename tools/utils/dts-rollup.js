@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findPackageJSON } from 'node:module';
 import chalk from 'chalk';
 import { sync } from 'glob';
+import { API } from 'typescript/sync';
 import { Extractor, ExtractorConfig } from '@microsoft/api-extractor';
-import { deepMerge, toPosixPath } from './dts-rollup/text-edits.js';
+import { deepMerge, toPosixPath, toRelativeTsPath } from './dts-rollup/text-edits.js';
 import { collectBundledPackageInfos, stageBundledPackages } from './dts-rollup/bundled-packages.js';
 import { prepareExternalStubsAndNormalize } from './dts-rollup/external-stubs.js';
 import { detectTypeOnlyExports } from './dts-rollup/type-only-exports.js';
@@ -29,7 +29,6 @@ function writeApiExtractorTsconfig({ apiExtractorDir, entryFilePath, modulePaths
     const tsconfig = {
         compilerOptions: {
             newLine: 'lf',
-            baseUrl: '.',
             paths: modulePaths,
             target: 'ESNext',
             module: 'ESNext',
@@ -38,7 +37,6 @@ function writeApiExtractorTsconfig({ apiExtractorDir, entryFilePath, modulePaths
             skipLibCheck: true,
             lib: ['ESNext', 'DOM'],
             types: [],
-            ignoreDeprecations: '6.0',
         },
         files: [toPosixPath(path.relative(apiExtractorDir, entryFilePath))],
     };
@@ -99,9 +97,10 @@ export function rollup(projectDir, options = {}) {
     fs.mkdirSync(apiExtractorDir, { recursive: true });
 
     let normalizedOriginals = new Map();
+    const api = new API();
 
     try {
-        const stagedBundled = stageBundledPackages(bundledPackageInfos, apiExtractorDir);
+        const stagedBundled = stageBundledPackages(bundledPackageInfos, apiExtractorDir, api);
         const projectDtsFiles = collectProjectDtsFiles(projectDir);
         const bundledDtsFiles = [...stagedBundled.values()].flatMap(info => info.dtsFiles);
 
@@ -111,12 +110,13 @@ export function rollup(projectDir, options = {}) {
             bundledPackageNames: configObject.bundledPackages,
             apiExtractorDir,
             stubsDir,
+            api,
         });
         normalizedOriginals = stubResult.normalizedOriginals;
 
         const modulePaths = { ...stubResult.stubPaths };
         for (const [packageName, staged] of stagedBundled) {
-            modulePaths[packageName] = [toPosixPath(path.relative(apiExtractorDir, staged.entryPath))];
+            modulePaths[packageName] = [toRelativeTsPath(path.relative(apiExtractorDir, staged.entryPath))];
         }
 
         const tsconfigFilePath = writeApiExtractorTsconfig({
@@ -125,7 +125,7 @@ export function rollup(projectDir, options = {}) {
             modulePaths,
         });
 
-        const detectedTypeOnlyExports = detectTypeOnlyExports(tsconfigFilePath, entryFilePath, stubsDir);
+        const detectedTypeOnlyExports = detectTypeOnlyExports(tsconfigFilePath, entryFilePath, stubsDir, api);
         const typeOnlyExportNames = mergeManualTypeOnlyExports(detectedTypeOnlyExports, options?.typeOnlyExports);
 
         configObject.compiler.tsconfigFilePath = tsconfigFilePath;
@@ -138,7 +138,6 @@ export function rollup(projectDir, options = {}) {
 
         const extractorResult = Extractor.invoke(extractorConfig, {
             showVerboseMessages: false,
-            typescriptCompilerFolder: fs.realpathSync(path.dirname(findPackageJSON('typescript', import.meta.url))),
         });
         if (!extractorResult.succeeded) {
             throw new Error(
@@ -148,7 +147,7 @@ export function rollup(projectDir, options = {}) {
         }
 
         const rawRollupContent = fs.readFileSync(extractorConfig.publicTrimmedFilePath, 'utf8');
-        const finalRollupContent = postProcessRollupDts(rawRollupContent, typeOnlyExportNames);
+        const finalRollupContent = postProcessRollupDts(rawRollupContent, typeOnlyExportNames, api);
 
         fs.rmSync(apiExtractorDir, { recursive: true, force: true });
         cleanupBuildDeclarations(projectDir);
@@ -161,6 +160,7 @@ export function rollup(projectDir, options = {}) {
         restoreFiles(normalizedOriginals);
         throw error;
     } finally {
+        api.close();
         fs.rmSync(apiExtractorDir, { recursive: true, force: true });
     }
 }

@@ -619,10 +619,10 @@ export class SamplerDescriptor {
     }
 }
 
-export function createImgByUrl(url: string, { crossOrigin = '' } = {}) {
+export function createImgByUrl(url: string, { crossOrigin = 'anonymous' } = {}) {
     const image = document.createElement('img');
-    if (crossOrigin !== undefined) {
-        image.crossOrigin = crossOrigin;
+    if (crossOrigin === '' || crossOrigin === 'anonymous' || crossOrigin === 'use-credentials') {
+        image.crossOrigin = crossOrigin === '' ? 'anonymous' : crossOrigin;
     }
     image.src = url;
     return image;
