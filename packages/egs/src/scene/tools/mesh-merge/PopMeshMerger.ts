@@ -57,21 +57,20 @@ export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends 
         if (this.mergeGroup.length === 0) {
             this.mergeGroup.push([]);
         }
-        const lastGroup = this.mergeGroup[this.mergeGroup.length - 1];
-        if (drawcall.material.texture !== null) {
-            this.textureCounter++;
-            if (this.textureCounter === PopMeshMerger.MAX_COMBINED_TEXTURE) {
-                this.textureCounter = 0;
+        const tex = drawcall.material.texture;
+        if (tex !== null && !this.currentGroupTextures.has(tex)) {
+            if (this.currentGroupTextures.size === PopMeshMerger.MAX_COMBINED_TEXTURE) {
+                this.currentGroupTextures.clear();
+                this.currentGroupTextures.add(tex);
                 this.mergeGroup.push([drawcall]);
-            } else {
-                lastGroup.push(drawcall);
+                return;
             }
-        } else {
-            lastGroup.push(drawcall);
+            this.currentGroupTextures.add(tex);
         }
+        this.mergeGroup[this.mergeGroup.length - 1].push(drawcall);
     }
 
-    private textureCounter = 0;
+    private currentGroupTextures = new Set<T>();
     private modelBlockOffset = 0;
     private workingMesh: Nullable<PopMesh<T>> = null;
     private newIndexAttribute: Nullable<Uint16Array | Uint32Array> = null;
@@ -85,7 +84,7 @@ export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends 
 
     reset() {
         super.reset();
-        this.textureCounter = 0;
+        this.currentGroupTextures.clear();
         this.modelBlockOffset = 0;
         this.newIndexFillOffset = 0;
         this.mapIndexAttribute = null;
@@ -100,10 +99,7 @@ export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends 
 
     // if the split result shows no effect, just return the origin mesh
     earlyReturn(group: Array<Array<MergeDrawcallSource<PopMesh<T>, MeshPhongMaterial<T>, PopBufferGeometry>>>) {
-        if (group.length === this.inputs[0].materials.length) {
-            return true;
-        }
-        return false;
+        return group.length >= this.inputs[0].geometry.getGroups().length;
     }
 
     mergeImpl(
@@ -127,7 +123,9 @@ export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends 
             }
             // gen expand uv as new attribute
             const newUV = generateTransformedUVAttribute(this.newGeometry, this.workingMesh.getMaterials());
-            this.newGeometry.uv.array = newUV;
+            if (newUV !== null) {
+                this.newGeometry.addAttribute('uv', new BufferAttribute(newUV, 2));
+            }
 
             // do geometry expansion, directly modify geometry
             this.newGeometry.model = {
@@ -166,12 +164,18 @@ export class PopMeshMerger<T extends Texture2D | TextureV2 = Texture2D> extends 
         //  t  t v v v v
         // t: texture v: value
         let mapCount = 0; // start from 0
+        const textureSlotMap = new Map<T, number>();
         group.forEach((g, i) => {
             let mapIndex = i;
-            if (g.material.texture !== null) {
-                resultMaterial.setTextureUnit(g.material.texture, mapCount);
-                mapCount++;
-                mapIndex = -mapCount;
+            const tex = g.material.texture;
+            if (tex !== null) {
+                let slot = textureSlotMap.get(tex);
+                if (slot === undefined) {
+                    slot = mapCount++;
+                    textureSlotMap.set(tex, slot);
+                    resultMaterial.setTextureUnit(tex, slot);
+                }
+                mapIndex = -(slot + 1);
             }
 
             // set map index

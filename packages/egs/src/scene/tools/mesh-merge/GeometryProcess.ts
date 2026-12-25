@@ -1,4 +1,4 @@
-import type { BufferGroup, IndexBufferAttribute } from '../../../elements/geometries/containers/BufferGeometry.js';
+import type { IndexBufferAttribute } from '../../../elements/geometries/containers/BufferGeometry.js';
 import { BufferAttribute } from '../../../elements/attributes/BufferAttribute.js';
 import { Vector3 } from '../../../math/Vector3.js';
 import { Vector2 } from '../../../math/Vector2.js';
@@ -101,63 +101,65 @@ export function expandAttributeBySharedIndex(geometry: PopBufferGeometry):
     };
 }
 
-function getMaterialGroup(
-    groups: ReadonlyArray<Readonly<BufferGroup>>,
-    materialIndex: number,
-): BufferGroup | undefined {
-    for (let i = 0; i < groups.length; ++i) {
-        const group = groups[i];
-        if (group.materialIndex === materialIndex) {
-            return group;
-        }
-    }
-    return undefined;
+function isIdentityMatrix3(e: ArrayLike<number>): boolean {
+    return (
+        e[0] === 1 &&
+        e[1] === 0 &&
+        e[2] === 0 &&
+        e[3] === 0 &&
+        e[4] === 1 &&
+        e[5] === 0 &&
+        e[6] === 0 &&
+        e[7] === 0 &&
+        e[8] === 1
+    );
 }
 
-const vec3 = new Vector3();
 export function generateTransformedUVAttribute<T extends Texture2D | TextureV2>(
     geometry: PopBufferGeometry,
     materials: ReadonlyArray<MeshPhongMaterial<T>>,
-): Float32Array {
+): Float32Array | null {
+    const groups = geometry.getGroups();
     let needTransform = false;
-    for (let i = 0; i < materials.length; ++i) {
-        const material = materials[i];
-        if (material.texture) {
+    for (let i = 0; i < groups.length; ++i) {
+        const material = materials[groups[i].materialIndex];
+        if (material && material.texture !== null && !isIdentityMatrix3(material.uvTransform.elements)) {
             needTransform = true;
             break;
         }
     }
 
     if (!needTransform) {
-        return geometry.uv.array as Float32Array;
+        return null;
     }
 
     const originalUVs = geometry.uv.array as Float32Array;
     const indexArray = geometry.index.array;
     const newUVs = new Float32Array(originalUVs);
+    const transformed = new Uint8Array(originalUVs.length >>> 1);
     const uvStride = 2;
 
-    for (let i = 0; i < materials.length; ++i) {
-        const material = materials[i];
-        if (material.texture !== null) {
-            const group = getMaterialGroup(geometry.getGroups(), i);
-            if (group === undefined) {
+    for (let i = 0; i < groups.length; ++i) {
+        const group = groups[i];
+        const material = materials[group.materialIndex];
+        if (!material || material.texture === null || isIdentityMatrix3(material.uvTransform.elements)) {
+            continue;
+        }
+
+        const e = material.uvTransform.elements;
+        for (let j = 0; j < group.count; ++j) {
+            const vertexIndex = indexArray[group.start + j];
+            if (transformed[vertexIndex] !== 0) {
                 continue;
             }
-            const matrix = material.uvTransform.clone();
+            transformed[vertexIndex] = 1;
 
-            for (let j = 0; j < group.count; ++j) {
-                const p = group.start + j;
-                const offset = indexArray[p] * uvStride;
-                // update uvs with uvMatrix
-                vec3.x = originalUVs[offset];
-                vec3.y = originalUVs[offset + 1];
-                vec3.z = 1.0;
-                vec3.applyMatrix3(matrix);
+            const offset = vertexIndex * uvStride;
+            const u = originalUVs[offset];
+            const v = originalUVs[offset + 1];
 
-                newUVs[offset] = vec3.x;
-                newUVs[offset + 1] = vec3.y;
-            }
+            newUVs[offset] = e[0] * u + e[3] * v + e[6];
+            newUVs[offset + 1] = e[1] * u + e[4] * v + e[7];
         }
     }
 

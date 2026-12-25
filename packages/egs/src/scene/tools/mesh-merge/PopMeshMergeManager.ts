@@ -35,10 +35,12 @@ export class PopMeshMergeManager {
     constructor() {
         this.checkMap.onValueRemove = combine => {
             combine.geometry.destroy();
+            combine.geometry.removeAndDestroyAttribute('position');
+            combine.geometry.removeAndDestroyAttribute('normal');
             combine.geometry.removeAndDestroyAttribute('map_index');
             combine.geometry.removeAndDestroyAttribute('uv');
-            combine.geometry.index.destroy();
-            combine.material.forEach((m: MergedMeshPhongMaterial) => {
+            combine.geometry.index?.destroy();
+            combine.material.forEach((m: MergedMeshPhongMaterial<Texture2D | TextureV2>) => {
                 m.destroy();
                 m.dataTexture.destroy();
             });
@@ -72,14 +74,19 @@ export class PopMeshMergeManager {
                 m.blendEquationAlpha,
                 m.blendSrc,
                 m.blendSrcAlpha,
+                m.depthFunc,
+                m.depthTest,
+                m.depthWrite,
+                m.colorWrite,
                 (m.color as any as Color).getSerializeData(),
+                (m.specular as any as Color).getSerializeData(),
+                m.shininess,
+                m.specularStrength,
                 ...(m.texture ? [m.texture.uuid, (m.uvTransform as any as Matrix3).getSerializeData()] : []),
             ].join('-');
         }
 
-        const key = popMesh.geometry.uuid + popMesh.getMaterials().map(getSingleMatKey).join('');
-        popMesh.popMergeCacheKey = key;
-        return key;
+        return popMesh.geometry.uuid + '|' + popMesh.getMaterials().map(getSingleMatKey).join('|');
     }
 
     private shouldMerge<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): boolean {
@@ -141,25 +148,33 @@ export class PopMeshMergeManager {
         return true;
     }
 
-    merge<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): Nullable<MergedMeshData<T>> {
+    release<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): void {
         if (mesh.popMergeCacheKey !== null) {
             this.checkMap.delete(mesh.popMergeCacheKey);
             mesh.popMergeCacheKey = null;
         }
+    }
 
-        if (!this.enabled) {
-            return null;
-        }
-
-        if (!this.shouldMerge(mesh)) {
-            mesh.popMergeCacheKey = null;
+    merge<T extends Texture2D | TextureV2>(mesh: PopMesh<T>): Nullable<MergedMeshData<T>> {
+        if (!this.enabled || !this.shouldMerge(mesh)) {
+            this.release(mesh);
             return null;
         }
 
         const key = this.calculateKey(mesh);
+        if (mesh.popMergeCacheKey === key) {
+            const existing = this.checkMap.getValue(key);
+            if (existing) {
+                return existing;
+            }
+        }
+
+        this.release(mesh);
+
         const preCreated = this.checkMap.getValue(key);
         if (preCreated) {
             this.checkMap.add(key, preCreated);
+            mesh.popMergeCacheKey = key;
             return preCreated;
         }
 
@@ -168,6 +183,7 @@ export class PopMeshMergeManager {
             return null;
         }
         this.checkMap.add(key, newCreated);
+        mesh.popMergeCacheKey = key;
         return newCreated;
     }
 

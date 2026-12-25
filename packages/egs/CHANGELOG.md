@@ -7,6 +7,10 @@
     - 改进typescript@7.1兼容性
     - 替换 `Color.hex2string` 与 `Color.string2hex` 中已废弃的 `String.prototype.substr` 调用
     - 移除 `ContentAPI.setEnablePhysicalShading` 内部桥接接口，并将 `RenderEngine.enablePhysicalShading` 改为无操作（始终返回 `false`）
+    - 优化 `PopMeshMerger` 合并性能：支持同批次内重复贴图槽位复用，并在材质 `uvTransform` 为单位矩阵时跳过 UV 拷贝与变换
+2. 修复
+    - 修复 `PopMeshMergeManager` 在 `PopMesh` 移出场景或关闭合并时未释放合并缓存以及销毁合并几何体时遗漏 `position` / `normal` VBO 导致的显存泄漏问题，并补齐材质缓存 Key 中的高光、深度与颜色写入状态
+    - 修复 `PopMeshMerger` 第 8 张贴图提前切组、`earlyReturn` 误按材质数而非几何 Group 数判定，以及多 Group 共用同一带贴图材质时遗漏后续 Group UV 变换的问题
 
 ## 1.2.107
 

@@ -75,6 +75,9 @@ export class RenderProxyManager {
                 this.scene.notifySceneChange();
                 this.scene.traverse(o => {
                     if (TypeAssert.isDrawable(o)) {
+                        if (TypeAssert.isPopMesh(o)) {
+                            o.popMergeCacheKey = null;
+                        }
                         o.resetRenderEntity();
                     }
                 });
@@ -211,6 +214,12 @@ export class RenderProxyManager {
         this.allFreeRenderables.delete(obj);
         this.instancePool.onObjectDelete(obj);
         this.meshMergePool.onObjectDelete(obj);
+        if (TypeAssert.isPopMesh(obj)) {
+            this.popMerger.release(obj);
+            if (!obj.scene) {
+                obj.resetRenderEntity();
+            }
+        }
         obj.updateRenderEntity();
         obj.clearChangeMark();
     }
